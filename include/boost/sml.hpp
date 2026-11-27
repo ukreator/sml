@@ -27,25 +27,25 @@
 // the old BOOST_SML_CFG_DISABLE_MIN_SIZE remains honoured for backward compat.
 #if defined(BOOST_SML_CFG_ENABLE_MIN_SIZE) && !defined(BOOST_SML_CFG_DISABLE_MIN_SIZE)
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) __VA_ARGS__ _[0]
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wzero-length-array"
 #else
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #endif
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wzero-length-array"
 #elif defined(__GNUC__)
 // Zero-size array trick shrinks SM objects but triggers UBSan "insufficient
 // object size" at -O2+ (issue #249).  Opt in via BOOST_SML_CFG_ENABLE_MIN_SIZE;
 // the old BOOST_SML_CFG_DISABLE_MIN_SIZE remains honoured for backward compat.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wsubobject-linkage"
 #if defined(BOOST_SML_CFG_ENABLE_MIN_SIZE) && !defined(BOOST_SML_CFG_DISABLE_MIN_SIZE)
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) __VA_ARGS__ _[0]{}
+#pragma GCC diagnostic ignored "-Wpedantic"
 #else
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #endif
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wpedantic"
-#pragma GCC diagnostic ignored "-Wsubobject-linkage"
 #endif
 BOOST_SML_NAMESPACE_BEGIN
 namespace aux {
@@ -3469,7 +3469,9 @@ BOOST_SML_NAMESPACE_END
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE
 #if defined(__clang__)
+#if defined(BOOST_SML_CFG_ENABLE_MIN_SIZE) && !defined(BOOST_SML_CFG_DISABLE_MIN_SIZE)
 #pragma clang diagnostic pop
+#endif
 #elif defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
