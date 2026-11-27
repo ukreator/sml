@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<!--[if IE 8]><html class="no-js lt-ie9" lang="en" > <![endif]-->
+<!--[if gt IE 8]><!--> <html class="no-js" lang="en" > <!--<![endif]-->
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <meta name="author" content="Kris Jusiak">
+  
+  <title>FAQ - [Boost::ext].SML</title>
+  
+
+  <link rel="shortcut icon" href="./img/favicon.ico">
+
+  
+  <link href='https://fonts.googleapis.com/css?family=Lato:400,700|Roboto+Slab:400,700|Inconsolata:400,700' rel='stylesheet' type='text/css'>
+
+  <link rel="stylesheet" href="./css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="./css/theme_extra.css" type="text/css" />
+  <link rel="stylesheet" href="./css/codemirror.css">
+  <link rel="stylesheet" href="./css/highlight.css">
+  <link rel="stylesheet" href="./css/mdn-like.css">
+
+  
+  <script src="./js/jquery-2.1.1.min.js"></script>
+  <script src="./js/modernizr-2.8.3.min.js"></script>
+  <script type="text/javascript" src="./js/highlight.pack.js"></script>
+  <script src="./js/theme.js"></script>
+
+  <script src="./js/codemirror/codemirror.js"></script>
+  <script src="./js/codemirror/clike.js"></script>
+  <script src="./js/codemirror/active-line.js"></script>
+
+  <script src="./js/cpp.js"></script>
+  <script src="./js/gitter.js"></script>
+  <script src="./js/utility.js"></script> 
+  <script src="search/main.js"></script>
+
+  
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+
+	
+	<nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+
+      <img src="./img/boost.png" />
+      <a href="" class="icon icon-home" style="font-weight:bold;text-align:left;padding:0.809em;color:#fcfcfc;margin-bottom:0.809em"> [Boost::ext].SML</a>
+
+      <div class="wy-side-nav-search">
+		<div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="./search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+
+        <ul class="current">
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="index.html">Introduction</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="overview.html">Overview</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="benchmarks.html">Features/Benchmarks</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="tutorial.html">Tutorial/Workshop</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="uml_vs_sml.html">UML vs SML</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="user_guide.html">User Guide</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="examples.html">Examples</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 current">
+        <a class="current" href="faq.html">FAQ</a>
+        
+    </li>
+<li>
+          
+            <li>
+    <li class="toctree-l1 ">
+        <a class="" href="CHANGELOG.html">CHANGELOG</a>
+        
+    </li>
+<li>
+          
+          <br />
+          <a class="github-button" href="https://github.com/boost-ext/sml" data-style="mega" data-count-href="/boost-ext/sml/stargazers" data-count-api="/repos/boost-ext/sml#stargazers_count" data-count-aria-label="# stargazers on GitHub" aria-label="Star boost-ext/sml on GitHub">GitHub</a>
+        </ul>
+      </div>
+
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" role="navigation" aria-label="top navigation">
+        <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+        <a href="">[Boost::ext].SML</a>
+      </nav>
+
+      
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="">Docs</a> &raquo;</li>
+    
+    
+    <li class="wy-breadcrumbs-aside">
+      
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main">
+            <div class="section">
+              
+                <h1 id="faq">FAQ</h1>
+<h2 id="limitations">Limitations</h2>
+<h3 id="on_entry_-across-translation-units"><code>on_entry&lt;_&gt;</code> across translation units</h3>
+<p>When <code>on_entry&lt;_&gt;</code> (the wildcard entry handler) is defined in one translation unit
+while the <code>initial</code>-event specialization is left undefined, the linker reports an
+undefined reference. Make sure the entry handler is fully defined where it is used.</p>
+<p>Dispatch priority: a specific <code>on_entry&lt;e1&gt;</code> handler takes priority over the
+<code>on_entry&lt;_&gt;</code> wildcard. The wildcard fires only when no specific handler matches the
+event used to enter the state.</p>
+<pre><code class="language-cpp">// on_entry&lt;e1&gt; fires when entering via e1 (specific handler wins)
+// on_entry&lt;_&gt;  fires when entering via any other event (no specific handler)
+</code></pre>
+<h3 id="operator-with-two-raw-member-function-pointer-actions"><code>operator,</code> with two raw member-function-pointer actions</h3>
+<p>Two raw member-function-pointer actions combined with the comma operator
+(<code>&amp;A::f, &amp;A::g</code>) select the built-in comma operator, because both operands are
+class types — so SML's action-sequencing is bypassed. Wrap the actions with
+<code>wrap(...)</code> to restore sequencing:</p>
+<pre><code class="language-cpp">*&quot;s1&quot;_s + event&lt;e&gt; / (wrap(&amp;A::f), wrap(&amp;A::g)) = X
+</code></pre>
+<p>See <code>example/actions_guards.cpp</code> for a worked example.</p>
+<h2 id="frequently-asked-questions">Frequently asked questions</h2>
+<h3 id="how-do-i-get-inspect-the-current-states">How do I get / inspect the current state(s)?</h3>
+<p>Use <code>sm.is(...)</code> to test the active state, or <code>sm.visit_current_states(...)</code> to
+iterate them. <code>state.c_str()</code> gives the state name:</p>
+<pre><code class="language-cpp">assert(sm.is(&quot;idle&quot;_s));
+sm.visit_current_states([](auto state) { std::cout &lt;&lt; state.c_str() &lt;&lt; '\n'; });
+</code></pre>
+<h3 id="how-do-i-check-whether-the-machine-is-in-one-of-several-states">How do I check whether the machine is in one of several states?</h3>
+<p><code>is(...)</code> accepts one state per orthogonal region, so all regions are tested in a
+single call (no need to release a held mutex between checks):</p>
+<pre><code class="language-cpp">sm.is(s1, s2);  // region 0 == s1 AND region 1 == s2
+</code></pre>
+<h3 id="how-do-i-know-whether-an-event-was-handled-can-i-pass-an-event-instance">How do I know whether an event was handled? Can I pass an event instance?</h3>
+<p><code>process_event</code> returns <code>bool</code> — <code>true</code> when the event was handled, <code>false</code>
+otherwise (an unhandled event triggers <code>unexpected_event&lt;E&gt;</code>). You can pass either a
+type or an instance:</p>
+<pre><code class="language-cpp">const bool handled = sm.process_event(my_event{42});
+</code></pre>
+<h3 id="how-do-i-dispatch-events-from-another-thread-or-an-async-handler">How do I dispatch events from another thread or an async handler?</h3>
+<p>Configure the machine with a <code>process_queue</code> / <code>defer_queue</code> policy and call
+<code>sm.flush_queue()</code> to drain events that were pushed after <code>process_event</code> returned
+(for example from an asynchronous callback). <code>flush_queue()</code> is a no-op when empty.</p>
+<h3 id="how-do-i-discard-deferred-events">How do I discard deferred events?</h3>
+<p>Use the <code>sml::clear_defer</code> action in a transition to drop events that were deferred
+earlier.</p>
+<h3 id="is-sml-part-of-boost">Is SML part of Boost?</h3>
+<p><code>[Boost].SML</code> is a standalone, single-header library with <strong>no dependencies</strong> —
+neither STL nor Boost are required. It is part of the <code>boost-ext</code> project; it is not
+(currently) an official Boost library, and you do not need Boost to use it.</p>
+<h3 id="is-sml-a-moore-or-a-mealy-state-machine">Is SML a Moore or a Mealy state machine?</h3>
+<p>Both. Transition actions run on transitions (Mealy), while <code>on_entry&lt;...&gt;</code> /
+<code>on_exit&lt;...&gt;</code> provide per-state actions (Moore).</p>
+<h3 id="can-a-state-hold-data">Can a state hold data?</h3>
+<p>Yes. A state is a plain type, take it by reference in a guard or action to read or
+change it. <code>example/data.cpp</code> keeps an <code>id</code> in the <code>Connected</code> and <code>Interrupted</code>
+states and copies it between them:</p>
+<pre><code class="language-cpp">const auto set = [](const auto&amp; event, Connected&amp; state) { state.id = event.id; };
+const auto update = [](Connected&amp; src_state, Interrupted&amp; dst_state) { dst_state.id = src_state.id; };
+</code></pre>
+<h3 id="is-a-state-machine-thread-safe-can-i-call-process_event-from-an-action">Is a state machine thread safe? Can I call <code>process_event</code> from an action?</h3>
+<p>Not by default. Pass the <code>thread_safe</code> policy with a lock type. With
+<code>std::recursive_mutex</code>, <code>process_event</code> can be called from inside an action:</p>
+<pre><code class="language-cpp">sml::sm&lt;example, sml::thread_safe&lt;std::recursive_mutex&gt;&gt; sm;
+</code></pre>
+<h3 id="how-do-i-handle-any-event-wildcard">How do I handle any event (wildcard)?</h3>
+<p>Use both <code>event&lt;_&gt;</code> and <code>unexpected_event&lt;_&gt;</code>. <code>"s"_s + event&lt;_&gt; / action</code> matches every event type that appears somewhere in the table, <code>"s"_s + unexpected_event&lt;_&gt; / action</code> the types that do not. A specific <code>event&lt;e&gt;</code> row on the same state has priority over the wildcard.</p>
+<h3 id="why-doesnt-unexpected_event_-catch-an-event-that-is-in-the-table">Why doesn't <code>unexpected_event&lt;_&gt;</code> catch an event that is in the table?</h3>
+<p><code>unexpected_event&lt;_&gt;</code> matches only event types that appear nowhere in the table. A table event with no transition in the current state is dropped and <code>process_event</code> returns <code>false</code>. To react to it add <code>unexpected_event&lt;that_event&gt;</code>, or check the returned <code>bool</code>.</p>
+<h3 id="how-do-i-handle-an-event-in-every-state-with-a-default-action">How do I handle an event in every state, with a default action?</h3>
+<p>Use <code>state&lt;_&gt;</code> as the source. It applies in every state with no transition of its own for the event, so a specific row such as <code>"s2"_s + event&lt;e&gt; / specific</code> wins there and the default does not run:</p>
+<pre><code class="language-cpp">&quot;s2&quot;_s + event&lt;e&gt; / specific,
+state&lt;_&gt; + event&lt;e&gt; / default_action
+</code></pre>
+<h3 id="why-is-my-name_e-event-not-handled">Why is my <code>"name"_e</code> event not handled?</h3>
+<p><code>"name"_e</code> is the event token for tables. To send it, create an instance with parentheses: <code>sm.process_event("name"_e())</code>. Without them it compiles, nothing matches and <code>process_event</code> returns <code>false</code>.</p>
+<h3 id="how-do-i-check-the-state-of-a-sub-state-machine">How do I check the state of a sub-state-machine?</h3>
+<p>Name the sub machine's state type in the first template argument of <code>is</code>:</p>
+<pre><code class="language-cpp">sm.is&lt;decltype(sml::state&lt;sub&gt;)&gt;(sml::state&lt;sub_state&gt;);
+</code></pre>
+<p><code>sm.is(sml::state&lt;sub&gt;)</code> only says the parent is inside <code>sub</code>. For "any of these states" (what MSM calls a flag) combine <code>is</code> calls:</p>
+<pre><code class="language-cpp">template &lt;class SM, class... S&gt;
+bool is_any(const SM&amp; sm, S... s) { return (sm.is(s) || ...); }
+</code></pre>
+<h3 id="how-do-i-enter-a-composite-state-in-a-specific-sub-state">How do I enter a composite state in a specific sub-state?</h3>
+<p>There is no direct entry: <code>state&lt;Composite::Sub2&gt;</code> is treated as a state of the parent and skips the composite's <code>on_entry</code>. Transition to <code>state&lt;Composite&gt;</code> and give the composite an initial dispatch state with guarded anonymous transitions to the sub-states, driven by a dependency the parent sets first.</p>
+<h3 id="how-do-i-reuse-a-base-transition-table-in-several-machines">How do I reuse a base transition table in several machines?</h3>
+<p><code>make_transition_table</code> takes transitions, not other tables. Return the shared transitions in a <code>std::tuple</code> and unpack them with <code>std::apply</code> (C++17):</p>
+<pre><code class="language-cpp">struct base { static constexpr auto transitions() { return std::make_tuple(*&quot;a&quot;_s + event&lt;e&gt; = &quot;b&quot;_s); } };
+struct derived { auto operator()() const { return std::apply([](auto... t) {
+  return sml::make_transition_table(t..., &quot;b&quot;_s + event&lt;f&gt; = &quot;c&quot;_s); }, base::transitions()); } };
+</code></pre>
+<p>This is reuse, a base transition cannot be overridden.</p>
+<h3 id="can-i-build-the-transition-table-conditionally-or-in-pieces">Can I build the transition table conditionally or in pieces?</h3>
+<p>Not at runtime and not by concatenating tables, the table is a type. Select a whole table with <code>if constexpr</code> on a template parameter, or use guards for runtime conditions. For the same state and event, transitions are tried in written order and the first one whose guard passes runs.</p>
+<h3 id="can-i-ask-whether-an-event-would-be-handled-without-processing-it">Can I ask whether an event would be handled without processing it?</h3>
+<p>Not directly, there is no <code>can_process_event</code>. Processing a copy (<code>auto probe = sm; probe.process_event(e)</code>) answers it including guards, but actions run and dependencies passed by reference are shared with the copy. Use it only when actions have no outside side effects.</p>
+<h3 id="how-do-i-ignore-events-while-an-action-is-in-progress">How do I ignore events while an action is in progress?</h3>
+<p>Make the in-progress period a state with one way out: <code>idle + event&lt;start&gt; / begin_work = busy</code> and <code>busy + event&lt;work_done&gt; = idle</code>. Events with no transition in <code>busy</code> are dropped. Send <code>work_done</code> when the work completes, or queue it from the action with <code>process(work_done{})</code> and a <code>process_queue</code> policy.</p>
+<h3 id="how-do-i-process-a-new-event-built-from-the-incoming-one">How do I process a new event built from the incoming one?</h3>
+<p>Use an action taking <code>back::process&lt;E&gt;</code> (needs a <code>process_queue</code> policy):</p>
+<pre><code class="language-cpp">event&lt;raw&gt; / [](const raw&amp; e, back::process&lt;converted&gt; process) { process(converted{e.value * 2}); }
+</code></pre>
+<h3 id="how-do-errors-reach-the-caller-of-process_event">How do errors reach the caller of <code>process_event</code>?</h3>
+<p><code>process_event</code> returns only <code>bool</code>. With no <code>exception&lt;&gt;</code> transition in the table, exceptions propagate to the caller. With any <code>exception&lt;&gt;</code> transition, unmatched exceptions are swallowed. To report one, store it in a dependency:</p>
+<pre><code class="language-cpp">&quot;s&quot;_s + exception&lt;_&gt; / [](std::exception_ptr&amp; e) { e = std::current_exception(); } = &quot;idle&quot;_s
+</code></pre>
+<p>Without exceptions, report an error from a sub-state by firing an event from the action with <code>process(request_failed{})</code> (needs a <code>process_queue</code> policy). Events the sub machine does not handle fall through to the parent.</p>
+<h3 id="how-do-i-read-my-context-in-a-logger-why-is-the-initial-substate-not-logged">How do I read my context in a logger? Why is the initial substate not logged?</h3>
+<p>A logger is a dependency like any other: give it a reference to your context and pass both to the machine, <code>sml::sm&lt;top, sml::logger&lt;my_logger&gt;&gt; sm{logger, ctx}</code>. <code>log_state_change</code> gets only name holders (<code>c_str()</code>), not state objects, and runs on transitions only, before the destination's <code>on_entry</code>. The initial state of a sub machine is entered without a transition, log it from an <code>on_entry&lt;_&gt;</code> action on that state.</p>
+<h3 id="how-do-i-see-the-current-state-in-a-debugger">How do I see the current state in a debugger?</h3>
+<p>The sm object holds template internals, not names. Track the name with a logger policy and watch the variable:</p>
+<pre><code class="language-cpp">template &lt;class SM, class TSrc, class TDst&gt;
+void log_state_change(const TSrc&amp;, const TDst&amp; dst) { current_state_name = dst.c_str(); }
+</code></pre>
+<p>The logger must define all four <code>log_*</code> members and be passed as an lvalue to the <code>sm</code> constructor.</p>
+<h3 id="why-does-wrapclassmethod-fail-with-cannot-bind-non-const-lvalue-reference">Why does <code>wrap(&amp;Class::method)</code> fail with "cannot bind non-const lvalue reference"?</h3>
+<p>A member-function pointer makes <code>Class</code> a dependency of the machine and dependencies are held by reference. Pass an lvalue of <code>Class</code> to the <code>sm</code> constructor, a temporary will not bind.</p>
+<h3 id="why-cant-i-pass-a-temporary-dependency-to-the-sm-constructor">Why can't I pass a temporary dependency to the <code>sm</code> constructor?</h3>
+<p>Dependencies are held by reference, so <code>sm{logger{}}</code> does not compile when an action or the logger takes <code>logger&amp;</code>. Pass an lvalue that outlives the machine, or define <code>BOOST_SML_CREATE_DEFAULT_CONSTRUCTIBLE_DEPS</code> to make the machine keep its own copy of a default-constructible dependency.</p>
+              
+            </div>
+          </div>
+          <footer>
+
+  <select onChange="window.location.href=this.value" style="position: absolute; top: 20px; right: 30px; z-index: 10;">
+    <option value="https://boost-ext.github.io/sml" selected>Theme: Modern</option>
+    <option value="https://boost-ext.github.io/sml/boost">Theme: Classic</option>
+  </select>
+
+  
+
+  <hr/>
+
+  <div id="disqus_thread"></div>
+  <script type="text/javascript">
+  /* * * CONFIGURATION VARIABLES * * */
+  var disqus_shortname = 'boost-sml';
+
+  /* * * DON'T EDIT BELOW THIS LINE * * */
+  (function() {
+  var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+  dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+  (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+  })();
+  </script>
+  <noscript>Please enable JavaScript to view the <a href="https://disqus.com/?ref_noscript" rel="nofollow">comments powered by Disqus.</a></noscript>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+    
+  </div>
+
+  Built with <a href="http://www.mkdocs.org">MkDocs</a> using a <a href="https://github.com/snide/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a> | Powered by <a href="https://wandbox.org">Wandbox</a>
+</footer>
+	  
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+<div class="rst-versions" role="note" style="cursor: pointer">
+    <span class="rst-current-version" data-toggle="rst-current-version">
+      
+      
+      
+    </span>
+</div>
+
+<script async defer id="github-bjs" src="https://buttons.github.io/buttons.js"></script>
+
+</body>
+</html>
