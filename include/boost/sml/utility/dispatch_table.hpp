@@ -9,36 +9,26 @@
 
 #include "boost/sml.hpp"
 
-// BOOST_SML_DETAIL_REQUIRES is #undef'd at the end of sml.hpp; re-define it
-// locally for use in this utility header.
-#define BOOST_SML_DETAIL_REQUIRES(...) typename aux::enable_if<__VA_ARGS__, int>::type = 0
-
 BOOST_SML_NAMESPACE_BEGIN
 
 namespace utility {
 namespace concepts {
 
-template <class>
-aux::false_type dispatchable_impl(...);
-
-template <class, class TEvent>
-auto dispatchable_impl(TEvent &&) -> aux::always<decltype(TEvent::id), decltype(TEvent())>;
-
-template <class T, class TEvent>
-auto dispatchable_impl(TEvent &&) -> aux::always<decltype(TEvent::id), decltype(TEvent(aux::declval<T>()))>;
-
-template <class T, class TEvent>
-auto dispatchable_impl(TEvent &&) -> aux::always<decltype(TEvent::id), decltype(TEvent(aux::declval<T>(), TEvent::id))>;
-
 template <class, class>
 struct dispatchable;
 
 template <class T, class TEvent>
-struct is_dispatchable : decltype(dispatchable_impl<T>(aux::declval<TEvent>())) {};
+struct is_dispatchable
+    : aux::integral_constant<bool, requires {
+        TEvent::id;
+        requires requires { TEvent(); } ||
+                 requires { TEvent(aux::declval<T>()); } ||
+                 requires { TEvent(aux::declval<T>(), TEvent::id); };
+      }> {};
 
 template <class T, class... TEvents>
 struct dispatchable<T, aux::type_list<TEvents...>>
-    : aux::is_same<aux::bool_list<aux::always<TEvents>::value...>, aux::bool_list<is_dispatchable<T, TEvents>::value...>> {};
+    : aux::integral_constant<bool, (is_dispatchable<T, TEvents>::value && ...)> {};
 }  // namespace concepts
 
 namespace detail {
@@ -120,8 +110,8 @@ struct id_impl<Id> {
 template <int... Ids>
 using id = id_impl<Ids...>;
 
-template <class TEvent, int EventRangeBegin, int EventRangeEnd, class SM,
-          BOOST_SML_DETAIL_REQUIRES(concepts::dispatchable<TEvent, typename SM::events>::value)>
+template <class TEvent, int EventRangeBegin, int EventRangeEnd, class SM>
+  requires (concepts::dispatchable<TEvent, typename SM::events>::value)
 auto make_dispatch_table(SM &fsm) {
   static_assert(EventRangeEnd - EventRangeBegin > 0, "Event ids range difference has to be greater than 0");
   return detail::make_dispatch_table<TEvent, EventRangeBegin>(fsm,
@@ -131,7 +121,5 @@ auto make_dispatch_table(SM &fsm) {
 BOOST_SML_NAMESPACE_END
 
 }  // namespace utility
-
-#undef BOOST_SML_DETAIL_REQUIRES
 
 #endif
