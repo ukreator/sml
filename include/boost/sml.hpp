@@ -78,8 +78,6 @@ struct integral_constant {
 };
 using true_type = integral_constant<bool, true>;
 using false_type = integral_constant<bool, false>;
-template <class... Ts>
-using void_t = void;
 template <class...>
 struct always : true_type {};
 template <class...>
@@ -104,14 +102,6 @@ struct conditional {
 };
 template <bool B, class T, class F>
 using conditional_t = typename conditional<B, T, F>::type;
-template <bool B, class T = void>
-struct enable_if {};
-template <class T>
-struct enable_if<true, T> {
-  using type = T;
-};
-template <bool B, class T = void>
-using enable_if_t = typename enable_if<B, T>::type;
 template <class T, class U>
 using is_same = integral_constant<bool, __is_same(T, U)>;
 template <class T, class U>
@@ -622,7 +612,7 @@ struct pool_type_base {
 };
 
 // General pool slot: stores T by value.
-template <class T, class = void>
+template <class T>
 struct pool_type_impl : pool_type_base {
   constexpr explicit pool_type_impl(T object) : value{object} {}
   // Cross-pool copy: delegate to T's own ctor (used when T is itself a pool).
@@ -662,10 +652,11 @@ template <class T, class D>
 auto is_covariant(int) -> decltype(aux::covariant_conv<T>(static_cast<D *>(nullptr)));
 template <class T, class D>
 true_type is_covariant(...);
-template <class T, class TDep, class = void>
+template <class T, class TDep>
 struct covariant_candidate : type_list<> {};
 template <class T, class D>
-struct covariant_candidate<T, D &, enable_if_t<decltype(aux::is_covariant<T, D>(0))::value>> : type_list<D &> {};
+  requires (decltype(aux::is_covariant<T, D>(0))::value)
+struct covariant_candidate<T, D &> : type_list<D &> {};
 // The only candidate is read. Several are an error, not the missing_ctor_parameter
 // fallback, which would silently give a default T or a dangling const T&.
 template <class T, class TCandidates>
@@ -701,16 +692,17 @@ struct has_exact_dep
                                   is_base_of<type_wrapper<const T *>, TSet>::value ||
                                   is_base_of<type_wrapper<T *&>, TSet>::value ||
                                   is_base_of<type_wrapper<const T *&>, TSet>::value> {};
-template <class T, class TPool, class = void>
+template <class T, class TPool>
 struct covariant_dep {};
 template <class T, class... Ts>
-struct covariant_dep<
-    T, pool<Ts...>, enable_if_t<!conditional_t<__is_class(T), has_exact_dep<T, inherit<type_wrapper<Ts>...>>, true_type>::value>>
+  requires (__is_class(T) && !has_exact_dep<T, inherit<type_wrapper<Ts>...>>::value)
+struct covariant_dep<T, pool<Ts...>>
     : unique_covariant_dep<T, join_t<typename covariant_candidate<T, Ts>::type...>> {};
-template <class T, class TPool, class = void>
+template <class T, class TPool>
 struct covariant_ref_dep {};
 template <class T, class... Ts>
-struct covariant_ref_dep<T, pool<Ts...>, enable_if_t<__is_class(T) && !has_exact_ref_dep<T, inherit<type_wrapper<Ts>...>>::value>>
+  requires (__is_class(T) && !has_exact_ref_dep<T, inherit<type_wrapper<Ts>...>>::value)
+struct covariant_ref_dep<T, pool<Ts...>>
     : unique_covariant_dep<T, join_t<typename covariant_candidate<T, Ts>::type...>> {};
 template <class T, class TPool, class TDep = covariant_dep<T, TPool>>
 constexpr typename TDep::type try_get(const TPool *);
@@ -721,8 +713,8 @@ constexpr typename TDep::type try_get(const TPool *);
 // can be copy-constructed from another pool without dangling references.
 #if defined(BOOST_SML_CREATE_DEFAULT_CONSTRUCTIBLE_DEPS)
 template <class T>
-struct pool_type_impl<T &, aux::enable_if_t<aux::is_constructible<T>::value && aux::is_constructible<T, const T &>::value>>
-    : pool_type_base {
+  requires (aux::is_constructible<T>::value && aux::is_constructible<T, const T &>::value)
+struct pool_type_impl<T &> : pool_type_base {
   constexpr explicit pool_type_impl(T &val) : value{val} {}                    // bind ref directly
   constexpr explicit pool_type_impl(missing_ctor_parameter<T>) : value_{}, value{value_} {} // default-construct backing store
   template <class TObject>
@@ -985,7 +977,11 @@ struct zero_wrapper_impl<TExpr, type_list<TArgs...>> {
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(byte);
 };
 template <class TExpr>
-struct zero_wrapper<TExpr, void_t<decltype(+declval<TExpr>())>>
+  requires requires {
+    +declval<TExpr>();
+    &TExpr::operator();
+  }
+struct zero_wrapper<TExpr, void>
     : zero_wrapper_impl<TExpr, function_traits_t<decltype(&TExpr::operator())>> {
   using type = TExpr;
   template <class... Ts>
@@ -2941,12 +2937,13 @@ struct state<TState(history_state)> : state_impl<state<TState(history_state)>> {
     return transition<T, state>{t, *this};
   }
 };
-template <class T, class = void>
+template <class T>
 struct state_sm {
   using type = state<T>;
 };
 template <class T>
-struct state_sm<T, aux::enable_if_t<concepts::composable<T>::value>> {
+  requires (concepts::composable<T>::value)
+struct state_sm<T> {
   using type = state<back::sm<back::sm_policy<T>>>;
 };
 }  // namespace front
@@ -2965,14 +2962,15 @@ struct ignore<E, aux::type_list<Ts...>> {
   };
   using type = aux::join_t<typename non_events<Ts>::type...>;
 };
-template <class T, class E, class = void>
+template <class T, class E>
 struct get_deps {
   using type = typename ignore<E, args_t<T, E>>::type;
 };
 template <class T, class E>
 using get_deps_t = typename get_deps<T, E>::type;
 template <template <class...> class T, class... Ts, class E>
-struct get_deps<T<Ts...>, E, aux::enable_if_t<aux::is_base_of<operator_base, T<Ts...>>::value>> {
+  requires (aux::is_base_of<operator_base, T<Ts...>>::value)
+struct get_deps<T<Ts...>, E> {
   using type = aux::join_t<get_deps_t<Ts, E>...>;
 };
 // Inject back::process_event_marker<TEvent> into deps for sml::process(E{})
