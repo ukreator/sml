@@ -112,27 +112,15 @@ struct enable_if<true, T> {
 };
 template <bool B, class T = void>
 using enable_if_t = typename enable_if<B, T>::type;
-template <class, class>
-struct is_same : false_type {};
-template <class T>
-struct is_same<T, T> : true_type {};
+template <class T, class U>
+using is_same = integral_constant<bool, __is_same(T, U)>;
 template <class T, class U>
 using is_base_of = integral_constant<bool, __is_base_of(T, U)>;
 template <class T, class... TArgs>
-decltype(T(declval<TArgs>()...), true_type{}) test_is_constructible(int);
-template <class, class...>
-false_type test_is_constructible(...);
-template <class T, class... TArgs>
-using is_constructible = decltype(test_is_constructible<T, TArgs...>(0));
-template <class T, class U>
-struct is_empty_base : T {
-  U _;
-};
-template <class T, class = void>
-struct is_empty : aux::integral_constant<bool, sizeof(is_empty_base<T, none_type>) == sizeof(none_type)> {};
-// Specialisation: final classes cannot be used as base; treat them as non-empty. (#483)
+using is_constructible = integral_constant<bool, __is_constructible(T, TArgs...)>;
+// Final classes cannot be used as base; treat them as non-empty. (#483)
 template <class T>
-struct is_empty<T, aux::enable_if_t<bool(__is_final(T))>> : aux::false_type {};
+using is_empty = integral_constant<bool, __is_empty(T) && !__is_final(T)>;
 template <class>
 struct function_traits;
 template <class R, class... TArgs>
@@ -221,24 +209,11 @@ struct integer_sequence<int, Ns...> {
   using type = index_sequence<Ns...>;
 };
 template <int N>
-struct make_index_sequence_impl {
-  using type = typename __make_integer_seq<integer_sequence, int, N>::type;
-};
+using make_index_sequence = typename __make_integer_seq<integer_sequence, int, N>::type;
 #else
-template <class, class>
-struct concat;
-template <int... I1, int... I2>
-struct concat<index_sequence<I1...>, index_sequence<I2...>> : index_sequence<I1..., (sizeof...(I1) + I2)...> {};
 template <int N>
-struct make_index_sequence_impl
-    : concat<typename make_index_sequence_impl<N / 2>::type, typename make_index_sequence_impl<N - N / 2>::type>::type {};
-template <>
-struct make_index_sequence_impl<0> : index_sequence<> {};
-template <>
-struct make_index_sequence_impl<1> : index_sequence<0> {};
+using make_index_sequence = index_sequence<__integer_pack(N)...>;
 #endif
-template <int N>
-using make_index_sequence = typename make_index_sequence_impl<N>::type;
 template <class...>
 struct join {
   using type = type_list<>;
