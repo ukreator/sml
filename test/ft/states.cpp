@@ -116,9 +116,7 @@ test states_entry_exit_actions = [] {
 
 template <int N>
 struct generic_on_entry {
-#if !defined(_MSC_VER)
   void operator()(const e7& event) { expect(N == event.i); }
-#endif
 
   template <class TEvent>
   void operator()(const TEvent&) {}
@@ -406,7 +404,6 @@ test on_entry_wildcard_fires_for_all_events = [] {
   expect(1 == c_.specific_count);
 };
 
-#if !defined(_MSC_VER)
 test state_names = [] {
   struct c {
     auto operator()() noexcept {
@@ -425,4 +422,3 @@ test state_names = [] {
   sm.process_event(e1{});
   sm.visit_current_states([](auto state) { expect(std::string{"s1"} == std::string{state.c_str()}); });
 };
-#endif

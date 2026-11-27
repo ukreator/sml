@@ -11,7 +11,6 @@
 
 namespace sml = boost::sml;
 
-#if !defined(_MSC_VER)
 test events = [] {
   struct c {
     auto operator()() noexcept {
@@ -39,4 +38,3 @@ test events = [] {
   sm.process_event("e3"_e());
   expect(sm.is(X));
 };
-#endif

@@ -12,11 +12,7 @@ add_definitions(-DCHECK_COMPILE_TIME -DBOOST_ALL_NO_LIB -DBUILD_SHARED_LIBS=OFF)
 
 add_subdirectory(unit)
 
-if(IS_COMPILER_OPTION_MSVC_LIKE)
-  add_compile_options("-FIcommon/test.hpp")
-elseif(IS_COMPILER_OPTION_GCC_LIKE)
-  add_compile_options(-include common/test.hpp)
-endif()
+add_compile_options(-include common/test.hpp)
 
 add_subdirectory(ft)
 add_subdirectory(ut)

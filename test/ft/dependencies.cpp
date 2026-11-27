@@ -38,7 +38,6 @@ test minimal_with_dependency = [] {
   expect(sm.is(idle));
 };
 
-#if !defined(_MSC_VER)
 test default_dependency = [] {
   struct data {
     int id{};
@@ -73,7 +72,6 @@ test default_dependency = [] {
     expect(sm.is(sml::X));
   }
 };
-#endif
 
 test dependencies = [] {
   struct c {
@@ -284,7 +282,6 @@ test dependencies_move_only_reference = [] {
   expect(sm.is(sml::X));
 };
 
-#if (_MSC_VER >= 1910)  // MSVC 2017
 test dependencies_multiple_subs = [] {
   struct update {
     int id = 0;
@@ -352,7 +349,6 @@ test dependencies_multiple_subs = [] {
     expect(42 == s.d.i);
   }
 };
-#endif
 
 // Issue #504: pool_type_impl<T&>'s (init, object) constructor used a comma
 // expression ': value(i, object)' to "initialize" a reference member.

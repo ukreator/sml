@@ -33,23 +33,6 @@ option(SML_BUILD_EXAMPLES   "Build examples"   OFF)
 option(SML_BUILD_TESTS      "Build tests"      OFF)
 option(SML_USE_EXCEPTIONS   "Do not disable exceptions" ON)
 
-set(IS_COMPILER_GCC_LIKE FALSE)
-if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" OR
-    "${CMAKE_CXX_COMPILER_ID}" STREQUAL "AppleClang" OR
-    "${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" )
-  set(IS_COMPILER_GCC_LIKE TRUE)
-endif()
-
-set(IS_COMPILER_OPTION_GCC_LIKE FALSE)
-set(IS_COMPILER_OPTION_MSVC_LIKE FALSE)
-if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "MSVC" OR
-    ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" AND
-      "${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}" STREQUAL "MSVC"))
-  set(IS_COMPILER_OPTION_MSVC_LIKE TRUE) # cl and clang-cl
-else()
-  set(IS_COMPILER_OPTION_GCC_LIKE TRUE) # g++ and clang++
-endif()
-
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -66,42 +49,35 @@ target_include_directories(sml INTERFACE
 
 target_compile_features(sml INTERFACE cxx_std_23)
 
-if (IS_COMPILER_OPTION_MSVC_LIKE)
-  target_compile_definitions(sml
-    INTERFACE NOMINMAX # avoid Win macro definition of min/max, use std one
-    INTERFACE _SCL_SECURE_NO_WARNINGS # disable security-paranoia warning
-    INTERFACE _CRT_SECURE_NO_WARNINGS)
-elseif (IS_COMPILER_OPTION_GCC_LIKE)
-  # https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html
-  if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+# https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  target_compile_options(sml INTERFACE
+    $<BUILD_INTERFACE:
+      "-Wfatal-errors" # stops on first error
+      "-Wall" # enables all the warnings about constructions
+      "-Wextra" # Print extra warning messages"
+      "-Werror" # Make all warnings into errors.
+      "-pedantic" # Issue all the warnings demanded by strict ISO C and ISO C++
+      "-pedantic-errors" # Like -pedantic, except that errors are produced rather than warnings
+    >
+  )
+
+  if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
     target_compile_options(sml INTERFACE
+      # http://stackoverflow.com/questions/30255294/how-to-hide-extra-output-from-pragma-message
       $<BUILD_INTERFACE:
-        "-Wfatal-errors" # stops on first error
-        "-Wall" # enables all the warnings about constructions
-        "-Wextra" # Print extra warning messages"
-        "-Werror" # Make all warnings into errors.
-        "-pedantic" # Issue all the warnings demanded by strict ISO C and ISO C++
-        "-pedantic-errors" # Like -pedantic, except that errors are produced rather than warnings
+        "-ftrack-macro-expansion=0"
+        "-fno-diagnostics-show-caret"
       >
     )
-
-    if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-      target_compile_options(sml INTERFACE
-        # http://stackoverflow.com/questions/30255294/how-to-hide-extra-output-from-pragma-message
-        $<BUILD_INTERFACE:
-          "-ftrack-macro-expansion=0"
-          "-fno-diagnostics-show-caret"
-        >
-      )
-    endif()
-
-    if (NOT ${SML_USE_EXCEPTIONS})
-      target_compile_options(sml INTERFACE
-        $<BUILD_INTERFACE:"-fno-exceptions"> # compiles without exception support
-      )
-    endif()
   endif()
-endif ()
+
+  if (NOT ${SML_USE_EXCEPTIONS})
+    target_compile_options(sml INTERFACE
+      $<BUILD_INTERFACE:"-fno-exceptions"> # compiles without exception support
+    )
+  endif()
+endif()
 
 include_directories($<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 

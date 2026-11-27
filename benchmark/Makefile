@@ -9,13 +9,7 @@ SHELL := /bin/bash
 #
 .PHONY: benchmark
 CXX?=clang++
-ifneq (, $(findstring clang++, $(CXX)))
-	CXXFLAGS?=-std=c++23 -fno-exceptions -O3 -s -I ../include -I .
-else ifneq (, $(findstring g++, $(CXX)))
-	CXXFLAGS?=-std=c++23 -fno-exceptions -O3 -s -I ../include -I .
-else
-	CXXFLAGS?=/std:c++23 -nologo -EHsc -Ox -W3 -I include -I .
-endif
+CXXFLAGS?=-std=c++23 -fno-exceptions -O3 -s -I ../include -I .
 
 all: benchmark_header benchmark_simple benchmark_composite benchmark_complex
 

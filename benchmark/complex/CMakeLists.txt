@@ -4,12 +4,10 @@
 # Distributed under the Boost Software License, Version 1.0.
 # (See accompanying file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 #
-if (IS_COMPILER_GCC_LIKE)
-  set(CURRENT_CXX_STANDARD ${CMAKE_CXX_STANDARD})
-  set(CMAKE_CXX_STANDARD 11)
-  add_example(complex_euml benchmark_complex_euml euml.cpp)
-  set(CMAKE_CXX_STANDARD ${CURRENT_CXX_STANDARD})
-endif()
+set(CURRENT_CXX_STANDARD ${CMAKE_CXX_STANDARD})
+set(CMAKE_CXX_STANDARD 11)
+add_example(complex_euml benchmark_complex_euml euml.cpp)
+set(CMAKE_CXX_STANDARD ${CURRENT_CXX_STANDARD})
 
 add_executable(complex_euml2 euml2.cpp)
 add_example(complex_sc benchmark_complex_sc sc.cpp)

@@ -26,7 +26,6 @@ struct exception_data {
   int value = 0;
 };
 
-#if !defined(_MSC_VER)
 test exception_minimal = [] {
   struct c {
     auto operator()() const {
@@ -274,4 +273,3 @@ test propage_exception_if_no_handled = [] {
 
   expect(exception);
 };
-#endif

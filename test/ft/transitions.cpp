@@ -969,7 +969,6 @@ test member_functions_as_actions_and_guards = [] {
   }
 };
 
-#if !defined(_MSC_VER)
 test general_transition_overload = [] {
   struct c {
     auto operator()() noexcept {
@@ -1036,4 +1035,3 @@ test general_transition_overload = [] {
     expect(sm.is(s1));
   }
 };
-#endif

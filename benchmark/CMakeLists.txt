@@ -15,11 +15,9 @@ add_definitions(
   -DBOOST_ALL_NO_LIB
   -DBUILD_SHARED_LIBS=OFF)
 
-if (IS_COMPILER_GCC_LIKE)
-  add_compile_options(
-    "-Wno-unused-local-typedefs"
-    "-Wno-unused-parameter")
-endif ()
+add_compile_options(
+  "-Wno-unused-local-typedefs"
+  "-Wno-unused-parameter")
 
 add_subdirectory(complex)
 add_subdirectory(composite)

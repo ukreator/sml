@@ -6,7 +6,7 @@
 //
 #ifndef BOOST_SML_HPP
 #define BOOST_SML_HPP
-#if (__cplusplus < 202302L && (!defined(_MSVC_LANG) || _MSVC_LANG < 202004L))
+#if __cplusplus < 202302L
 #error "[Boost::ext].SML requires C++23 support"
 #else
 #define BOOST_SML_VERSION 1'2'0
@@ -20,8 +20,8 @@
   }                             \
   }                             \
   }
-#if defined(__clang__)
 #define BOOST_SML_DETAIL_ALWAYS_INLINE __attribute__((always_inline))
+#if defined(__clang__)
 // Zero-size array trick shrinks SM objects but triggers UBSan "insufficient
 // object size" at -O2+ (issue #249).  Opt in via BOOST_SML_CFG_ENABLE_MIN_SIZE;
 // the old BOOST_SML_CFG_DISABLE_MIN_SIZE remains honoured for backward compat.
@@ -34,11 +34,6 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wzero-length-array"
 #elif defined(__GNUC__)
-#if !defined(__has_builtin)
-#define BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN
-#define __has_builtin(...) 0
-#endif
-#define BOOST_SML_DETAIL_ALWAYS_INLINE __attribute__((always_inline))
 // Zero-size array trick shrinks SM objects but triggers UBSan "insufficient
 // object size" at -O2+ (issue #249).  Opt in via BOOST_SML_CFG_ENABLE_MIN_SIZE;
 // the old BOOST_SML_CFG_DISABLE_MIN_SIZE remains honoured for backward compat.
@@ -50,31 +45,7 @@
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
-#if defined(__GNUC__) && (__GNUC__ >= 10)
 #pragma GCC diagnostic ignored "-Wsubobject-linkage"
-#endif
-#elif defined(_MSC_VER) && !defined(__clang__)
-#define BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN
-#define __has_builtin(...) __has_builtin##__VA_ARGS__
-#define __has_builtin__make_integer_seq(...) 1
-#define BOOST_SML_DETAIL_ALWAYS_INLINE __forceinline
-#define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
-#define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
-#pragma warning(disable : 4503)
-#pragma warning(disable : 4200)
-#elif defined(__ICCARM__)
-#if !defined(__has_builtin)
-#define BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN
-#define __has_builtin(...) 0
-#endif
-/* Needs IAR language extensions */
-#define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
-#define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
-#endif
-#if defined(_MSC_VER) && !defined(__clang__)
-#define BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
-#else
-#define BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS [[no_unique_address]]
 #endif
 BOOST_SML_NAMESPACE_BEGIN
 namespace aux {
@@ -146,23 +117,13 @@ struct is_same : false_type {};
 template <class T>
 struct is_same<T, T> : true_type {};
 template <class T, class U>
-#if defined(_MSC_VER) && !defined(__clang__)
-struct is_base_of : integral_constant<bool, __is_base_of(T, U)> {
-};
-#else
 using is_base_of = integral_constant<bool, __is_base_of(T, U)>;
-#endif
 template <class T, class... TArgs>
 decltype(T(declval<TArgs>()...), true_type{}) test_is_constructible(int);
 template <class, class...>
 false_type test_is_constructible(...);
 template <class T, class... TArgs>
-#if defined(_MSC_VER) && !defined(__clang__)
-struct is_constructible : decltype(test_is_constructible<T, TArgs...>(0)) {
-};
-#else
 using is_constructible = decltype(test_is_constructible<T, TArgs...>(0));
-#endif
 template <class T, class U>
 struct is_empty_base : T {
   U _;
@@ -612,7 +573,7 @@ using apply_t = typename apply<T, D>::type;
 template <int, class T>
 struct tuple_type {
   constexpr explicit tuple_type(const T &object) : value(object) {}
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS T value;
+  [[no_unique_address]] T value;
 };
 template <class, class...>
 struct tuple_impl;
@@ -692,7 +653,7 @@ struct pool_type_impl : pool_type_base {
   // Cross-pool copy: delegate to T's own ctor (used when T is itself a pool).
   template <class TObject>
   constexpr pool_type_impl(init i, TObject object) : value{i, object} {}
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS T value{};
+  [[no_unique_address]] T value{};
 };
 
 // ── Forward declarations ──────────────────────────────────────────────────────
@@ -821,9 +782,6 @@ struct missing_ctor_parameter {
   constexpr operator U() {
     return {};
   }
-#if !(defined(_MSC_VER) && !defined(__clang__))
-  // Hard error for non-default-constructible missing deps (MSVC excluded:
-  // it instantiates conversion operators eagerly, causing spurious errors).
   template <class TMissing>
     requires (!aux::is_base_of<pool_type_base, TMissing>::value && !aux::is_constructible<TMissing>::value)
   constexpr operator TMissing &() const {
@@ -831,7 +789,6 @@ struct missing_ctor_parameter {
                   "State Machine is missing a constructor parameter! Check out the `missing_ctor_parameter` error to see the "
                   "missing type.");
   }
-#endif
 };
 
 // ── try_get definitions ───────────────────────────────────────────────────────
@@ -1071,19 +1028,13 @@ template <class T>
 const char *get_type_name() {
 // NOTE: these offsets skip the function-signature prefix up to `T`. That prefix
 // includes the inline namespace (e.g. v1_2_0) on compilers that print it
-// (MSVC/GCC/IAR), so the offsets must be re-tuned whenever the namespace string
+// (GCC), so the offsets must be re-tuned whenever the namespace string
 // length changes on a release. clang elides the inline namespace, so its offsets
 // are length-independent.
-#if defined(_MSC_VER) && !defined(__clang__)
-  return detail::get_type_name<T, 64>(__FUNCSIG__, make_index_sequence<sizeof(__FUNCSIG__) - 64 - 8>{});
-#elif defined(__clang__) && (__clang_major__ >= 12)
+#if defined(__clang__)
   return detail::get_type_name<T, 50>(__PRETTY_FUNCTION__, make_index_sequence<sizeof(__PRETTY_FUNCTION__) - 50 - 2>{});
-#elif defined(__clang__)
-  return detail::get_type_name<T, 63>(__PRETTY_FUNCTION__, make_index_sequence<sizeof(__PRETTY_FUNCTION__) - 63 - 2>{});
 #elif defined(__GNUC__)
   return detail::get_type_name<T, 68>(__PRETTY_FUNCTION__, make_index_sequence<sizeof(__PRETTY_FUNCTION__) - 68 - 2>{});
-#elif defined(__ICCARM__)
-  return detail::get_type_name<T, 71>(__PRETTY_FUNCTION__, make_index_sequence<sizeof(__PRETTY_FUNCTION__) - 71 -2>{});
 #endif
 }
 template <auto N>
@@ -1136,7 +1087,7 @@ struct action_wrap {
   constexpr explicit action_wrap(F f) : f_(f) {}
   constexpr auto operator()(TDeps... args) const { return f_(args...); }
  private:
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS F f_;
+  [[no_unique_address]] F f_;
 };
 template <class... TDeps, class F>
 constexpr auto make_action(F f) {
@@ -2392,15 +2343,15 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
   constexpr bool is_terminated_impl(aux::index_sequence<Ns...>) const {
     return ((current_state_[Ns] == aux::get_id_safe<state_t, terminate_state>((states_ids_t *)0)) && ...);
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS transitions_t transitions_{};
+  [[no_unique_address]] transitions_t transitions_{};
   state_t current_state_[regions]{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS thread_safety_t thread_safety_{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS defer_t defer_{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS process_t process_{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS defer_flag_t defer_processing_ = defer_flag_t{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS defer_flag_t defer_again_ = defer_flag_t{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS typename defer_t::const_iterator defer_it_{};
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS typename defer_t::const_iterator defer_end_{};
+  [[no_unique_address]] thread_safety_t thread_safety_{};
+  [[no_unique_address]] defer_t defer_{};
+  [[no_unique_address]] process_t process_{};
+  [[no_unique_address]] defer_flag_t defer_processing_ = defer_flag_t{};
+  [[no_unique_address]] defer_flag_t defer_again_ = defer_flag_t{};
+  [[no_unique_address]] typename defer_t::const_iterator defer_it_{};
+  [[no_unique_address]] typename defer_t::const_iterator defer_end_{};
   constexpr void clear_deferred_events() {
     if constexpr (!aux::is_same<defer_t, no_policy>::value) {
       defer_.clear();
@@ -2557,8 +2508,8 @@ class sm {
   }
 
  private:
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS deps_t deps_;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS sub_sms_t sub_sms_;
+  [[no_unique_address]] deps_t deps_;
+  [[no_unique_address]] sub_sms_t sub_sms_;
 };
 }  // namespace back
 namespace front {
@@ -2746,7 +2697,7 @@ class seq_ : operator_base {
   constexpr void for_all(const aux::index_sequence<Ns...> &, const TEvent &event, Tsm &sm, TDeps &deps, TSubs &subs) {
     (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&a), event, sm, deps, subs), ...);
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS aux::tuple<Ts...> a;
+  [[no_unique_address]] aux::tuple<Ts...> a;
 };
 template <class... Ts>
 class and_ : operator_base {
@@ -2763,7 +2714,7 @@ class and_ : operator_base {
     return (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&g), event, sm, deps, subs) &&
             ...);
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS aux::tuple<Ts...> g;
+  [[no_unique_address]] aux::tuple<Ts...> g;
 };
 template <class... Ts>
 class or_ : operator_base {
@@ -2780,7 +2731,7 @@ class or_ : operator_base {
     return (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&g), event, sm, deps, subs) ||
             ...);
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS aux::tuple<Ts...> g;
+  [[no_unique_address]] aux::tuple<Ts...> g;
 };
 template <class T>
 class not_ : operator_base {
@@ -2792,7 +2743,7 @@ class not_ : operator_base {
   }
 
  private:
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS T g;
+  [[no_unique_address]] T g;
 };
 }  // namespace front
 // Detect integral_constant<bool,V>-like types (std::, aux::, etc.).
@@ -2877,13 +2828,8 @@ using dont_instantiate_statemachine_class = back::policies::dont_instantiate_sta
 // sml::deps<Ts...> — SM policy adding Ts to the dependency pool (see explicit_deps, #437).
 template <class... Ts>
 using deps = back::policies::explicit_deps<Ts...>;
-#if defined(_MSC_VER) && !defined(__clang__)
-template <class T, class... TPolicies, class T__ = aux::remove_reference_t<decltype(aux::declval<T>())>>
-using sm = back::sm<back::sm_policy<T__, TPolicies...>>;
-#else
 template <class T, class... TPolicies>
 using sm = back::sm<back::sm_policy<T, TPolicies...>>;
-#endif
 namespace front {
 template <class T, class... TPolicies>
 struct sm : back::sm<back::sm_policy<T, TPolicies...>> {
@@ -3020,16 +2966,6 @@ struct state<TState(history_state)> : state_impl<state<TState(history_state)>> {
     return transition<T, state>{t, *this};
   }
 };
-#if defined(_MSC_VER) && !defined(__clang__)
-template <class T, class T__ = aux::remove_reference_t<decltype(aux::declval<T>())>, class = void>
-struct state_sm {
-  using type = state<T>;
-};
-template <class T, class T__>
-struct state_sm<T, T__, aux::enable_if_t<concepts::composable<T__>::value>> {
-  using type = state<back::sm<back::sm_policy<T__>>>;
-};
-#else
 template <class T, class = void>
 struct state_sm {
   using type = state<T>;
@@ -3038,7 +2974,6 @@ template <class T>
 struct state_sm<T, aux::enable_if_t<concepts::composable<T>::value>> {
   using type = state<back::sm<back::sm_policy<T>>>;
 };
-#endif
 }  // namespace front
 namespace front {
 struct internal {};
@@ -3094,14 +3029,14 @@ struct transition<front::event<E>, G> {
   constexpr auto operator/(const T &t) const {
     return transition<front::event<E>, G, aux::zero_wrapper<T>>{e, g, aux::zero_wrapper<T>{t}};
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  [[no_unique_address]] front::event<E> e;
+  [[no_unique_address]] G g;
 };
 template <class E, class G, class A>
 struct transition<front::event<E>, G, A> {
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
+  [[no_unique_address]] front::event<E> e;
+  [[no_unique_address]] G g;
+  [[no_unique_address]] A a;
 };
 template <class S2, class G, class A>
 struct transition<state<S2>, G, A> : transition<state<internal>, state<S2>, front::event<back::anonymous>, G, A> {
@@ -3166,13 +3101,13 @@ struct transition_eg<front::event<E>, G> {
   constexpr auto operator/(const T &t) const {
     return transition<front::event<E>, G, aux::zero_wrapper<T>>{e, g, aux::zero_wrapper<T>{t}};
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  [[no_unique_address]] front::event<E> e;
+  [[no_unique_address]] G g;
 };
 template <class E, class A>
 struct transition_ea<front::event<E>, A> {
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
+  [[no_unique_address]] front::event<E> e;
+  [[no_unique_address]] A a;
 };
 template <class S1, class S2, class G, class A>
 struct transition<state<S1>, transition<state<S2>, G, A>>
@@ -3331,8 +3266,8 @@ struct transition<state<S1>, state<S2>, front::event<E>, G, A> {
     }
     return false;
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
+  [[no_unique_address]] G g;
+  [[no_unique_address]] A a;
 };
 template <class S2, class E, class G, class A>
 struct transition<state<internal>, state<S2>, front::event<E>, G, A> {
@@ -3353,8 +3288,8 @@ struct transition<state<internal>, state<S2>, front::event<E>, G, A> {
     }
     return false;
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
+  [[no_unique_address]] G g;
+  [[no_unique_address]] A a;
 };
 template <class S1, class S2, class E, class A>
 struct transition<state<S1>, state<S2>, front::event<E>, always, A> {
@@ -3381,7 +3316,7 @@ struct transition<state<S1>, state<S2>, front::event<E>, always, A> {
     }
     return true;
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
+  [[no_unique_address]] A a;
 };
 template <class S2, class E, class A>
 struct transition<state<internal>, state<S2>, front::event<E>, always, A> {
@@ -3399,7 +3334,7 @@ struct transition<state<internal>, state<S2>, front::event<E>, always, A> {
     call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
     return true;
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
+  [[no_unique_address]] A a;
 };
 template <class S1, class S2, class E, class G>
 struct transition<state<S1>, state<S2>, front::event<E>, G, none> {
@@ -3428,7 +3363,7 @@ struct transition<state<S1>, state<S2>, front::event<E>, G, none> {
     }
     return false;
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  [[no_unique_address]] G g;
 };
 template <class S2, class E, class G>
 struct transition<state<internal>, state<S2>, front::event<E>, G, none> {
@@ -3445,7 +3380,7 @@ struct transition<state<internal>, state<S2>, front::event<E>, G, none> {
   constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &) {
     return call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs);
   }
-  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  [[no_unique_address]] G g;
 };
 template <class S1, class S2, class E>
 struct transition<state<S1>, state<S2>, front::event<E>, always, none> {
@@ -3506,7 +3441,6 @@ using anonymous = back::anonymous;
 using initial = back::initial;
 template <class T>
 inline constexpr typename front::state_sm<T>::type state{};
-#if !(defined(__ICCARM__))
 inline namespace literals {
 template <aux::fixed_string Str>
 constexpr auto operator""_s() {
@@ -3519,7 +3453,6 @@ constexpr auto operator""_e() {
   (aux::make_index_sequence<Str.size>{});
 }
 }  // namespace literals
-#endif
 inline constexpr front::state<back::terminate_state> X{};
 inline constexpr front::history_state H{};
 inline constexpr front::actions::defer defer{};
@@ -3532,19 +3465,13 @@ constexpr auto make_transition_table(Ts... ts) {
   return aux::pool<Ts...>{ts...};
 }
 BOOST_SML_NAMESPACE_END
-#undef BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS
+#undef BOOST_SML_DETAIL_ALWAYS_INLINE
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #elif defined(__GNUC__)
-#if defined(BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN)
-#undef __has_builtin
-#endif
 #pragma GCC diagnostic pop
-#elif defined(_MSC_VER) && !defined(__clang__) && defined(BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN)
-#undef __has_builtin
-#undef __has_builtin__make_integer_seq
 #endif
 #endif
 #endif

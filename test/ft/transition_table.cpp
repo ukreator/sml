@@ -10,12 +10,7 @@
 #include <utility>
 
 
-#if defined(_MSC_VER) && _MSC_VER == 1933 && _MSVC_LANG == 202002L
-// workaround: operator deduction failed (MSVC 19.33 /std:c++20) 
-#define OP_NEG(expr) operator!(expr)
-#else
 #define OP_NEG(expr) !expr
-#endif
 
 namespace sml = boost::sml;
 

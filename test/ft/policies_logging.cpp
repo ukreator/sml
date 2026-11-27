@@ -16,7 +16,6 @@ namespace sml = boost::sml;
 
 void remove_spaces(std::string& str) { str.erase(std::remove_if(str.begin(), str.end(), isspace), str.end()); }
 
-#if !defined(_MSC_VER)
 struct my_logger {
   template <class SM, class TEvent>
   void log_process_event(const TEvent& evt) {
@@ -293,5 +292,3 @@ test log_member_function_pointer_and_process_queue = [] {
   expect(logger.messages_out.size() == messages_expected.size());
   expect(std::equal(logger.messages_out.begin(), logger.messages_out.end(), messages_expected.begin()));
 };
-
-#endif

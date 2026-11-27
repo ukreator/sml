@@ -952,7 +952,6 @@ test composite_sub_guards = [] {
   expect(std::vector<calls>{calls::a1_entry, calls::a1_exit, calls::a2_entry, calls::a2_exit, calls::b1_entry} == c_);
 };
 
-#if !defined(_MSC_VER)
 test composite_with_string_names = [] {
   struct sub {
     auto operator()() const noexcept {
@@ -1001,7 +1000,6 @@ test composite_with_string_names = [] {
   sm.process_event(e3{});
   expect(sm.is(X));
 };
-#endif
 
 test nested_composite_anonymous = [] {
   using namespace boost::sml;
