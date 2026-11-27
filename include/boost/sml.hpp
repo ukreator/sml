@@ -71,6 +71,11 @@
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
 #endif
+#if defined(_MSC_VER) && !defined(__clang__)
+#define BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#else
+#define BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#endif
 BOOST_SML_NAMESPACE_BEGIN
 namespace aux {
 using byte = unsigned char;
@@ -607,7 +612,7 @@ using apply_t = typename apply<T, D>::type;
 template <int, class T>
 struct tuple_type {
   constexpr explicit tuple_type(const T &object) : value(object) {}
-  T value;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS T value;
 };
 template <class, class...>
 struct tuple_impl;
@@ -687,7 +692,7 @@ struct pool_type_impl : pool_type_base {
   // Cross-pool copy: delegate to T's own ctor (used when T is itself a pool).
   template <class TObject>
   constexpr pool_type_impl(init i, TObject object) : value{i, object} {}
-  T value{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS T value{};
 };
 
 // ── Forward declarations ──────────────────────────────────────────────────────
@@ -1044,7 +1049,7 @@ template <class, class>
 struct zero_wrapper_impl;
 template <class TExpr, class... TArgs>
 struct zero_wrapper_impl<TExpr, type_list<TArgs...>> {
-  constexpr auto operator()(TArgs... args) const { return TExpr{}(args...); }
+  constexpr static auto operator()(TArgs... args) { return TExpr{}(args...); }
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(byte);
 };
 template <class TExpr>
@@ -1131,7 +1136,7 @@ struct action_wrap {
   constexpr explicit action_wrap(F f) : f_(f) {}
   constexpr auto operator()(TDeps... args) const { return f_(args...); }
  private:
-  F f_;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS F f_;
 };
 template <class... TDeps, class F>
 constexpr auto make_action(F f) {
@@ -1190,7 +1195,7 @@ class queue_event {
     move = &move_impl<T>;
     new (&data) T(static_cast<T &&>(object));
   }
-  ~queue_event() {
+  constexpr ~queue_event() {
     if (dtor) {
       dtor(data);
     }
@@ -1943,7 +1948,7 @@ struct thread_safe : aux::pair<thread_safety_policy__, thread_safe<TLock>> {
     struct lock_guard {
       TLock &lock_;
       constexpr explicit lock_guard(TLock &lock) : lock_{lock} { lock_.lock(); }
-      ~lock_guard() { lock_.unlock(); }
+      constexpr ~lock_guard() { lock_.unlock(); }
     };
     return lock_guard{lock};
   }
@@ -2387,15 +2392,15 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
   constexpr bool is_terminated_impl(aux::index_sequence<Ns...>) const {
     return ((current_state_[Ns] == aux::get_id_safe<state_t, terminate_state>((states_ids_t *)0)) && ...);
   }
-  transitions_t transitions_{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS transitions_t transitions_{};
   state_t current_state_[regions]{};
-  thread_safety_t thread_safety_{};
-  defer_t defer_{};
-  process_t process_{};
-  defer_flag_t defer_processing_ = defer_flag_t{};
-  defer_flag_t defer_again_ = defer_flag_t{};
-  typename defer_t::const_iterator defer_it_{};
-  typename defer_t::const_iterator defer_end_{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS thread_safety_t thread_safety_{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS defer_t defer_{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS process_t process_{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS defer_flag_t defer_processing_ = defer_flag_t{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS defer_flag_t defer_again_ = defer_flag_t{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS typename defer_t::const_iterator defer_it_{};
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS typename defer_t::const_iterator defer_end_{};
   constexpr void clear_deferred_events() {
     if constexpr (!aux::is_same<defer_t, no_policy>::value) {
       defer_.clear();
@@ -2552,8 +2557,8 @@ class sm {
   }
 
  private:
-  deps_t deps_;
-  sub_sms_t sub_sms_;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS deps_t deps_;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS sub_sms_t sub_sms_;
 };
 }  // namespace back
 namespace front {
@@ -2741,7 +2746,7 @@ class seq_ : operator_base {
   constexpr void for_all(const aux::index_sequence<Ns...> &, const TEvent &event, Tsm &sm, TDeps &deps, TSubs &subs) {
     (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&a), event, sm, deps, subs), ...);
   }
-  aux::tuple<Ts...> a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS aux::tuple<Ts...> a;
 };
 template <class... Ts>
 class and_ : operator_base {
@@ -2758,7 +2763,7 @@ class and_ : operator_base {
     return (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&g), event, sm, deps, subs) &&
             ...);
   }
-  aux::tuple<Ts...> g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS aux::tuple<Ts...> g;
 };
 template <class... Ts>
 class or_ : operator_base {
@@ -2775,7 +2780,7 @@ class or_ : operator_base {
     return (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&g), event, sm, deps, subs) ||
             ...);
   }
-  aux::tuple<Ts...> g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS aux::tuple<Ts...> g;
 };
 template <class T>
 class not_ : operator_base {
@@ -2787,7 +2792,7 @@ class not_ : operator_base {
   }
 
  private:
-  T g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS T g;
 };
 }  // namespace front
 // Detect integral_constant<bool,V>-like types (std::, aux::, etc.).
@@ -2837,7 +2842,7 @@ namespace front {
 namespace actions {
 struct defer : action_base {
   template <class TEvent, class Tsm, class TDeps, class TSubs>
-  constexpr void operator()(const TEvent &event, Tsm &sm, TDeps &, TSubs &) {
+  constexpr static void operator()(const TEvent &event, Tsm &sm, TDeps &, TSubs &) {
     if (sm.defer_processing_) {
       sm.defer_again_ = true;
     } else {
@@ -2851,7 +2856,7 @@ struct defer : action_base {
 // when nothing is deferred; requires a defer_queue policy.
 struct clear_defer : action_base {
   template <class TEvent, class Tsm, class TDeps, class TSubs>
-  constexpr void operator()(const TEvent &, Tsm &sm, TDeps &, TSubs &) const {
+  constexpr static void operator()(const TEvent &, Tsm &sm, TDeps &, TSubs &) {
     sm.clear_deferred_events();
   }
 };
@@ -2914,7 +2919,7 @@ struct process {
     TEvent event{};
   };
   template <class TEvent>
-  constexpr auto operator()(const TEvent &event) const {
+  constexpr static auto operator()(const TEvent &event) {
     return process_impl<TEvent>{event};
   }
 };
@@ -2937,7 +2942,7 @@ struct event {
   constexpr auto operator/(const T &t) const {
     return transition_ea<event, aux::zero_wrapper<T>>{*this, aux::zero_wrapper<T>{t}};
   }
-  constexpr auto operator()() const { return TEvent{}; }
+  constexpr static auto operator()() { return TEvent{}; }
 };
 }  // namespace front
 namespace front {
@@ -3073,12 +3078,12 @@ struct get_deps<aux::zero_wrapper<front::actions::process::process_impl<TEvent>>
 };
 struct always {
   using type = always;
-  constexpr bool operator()() const { return true; }
+  constexpr static bool operator()() { return true; }
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(aux::byte);
 };
 struct none {
   using type = none;
-  constexpr void operator()() {}
+  constexpr static void operator()() {}
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(aux::byte);
 };
 template <class...>
@@ -3089,14 +3094,14 @@ struct transition<front::event<E>, G> {
   constexpr auto operator/(const T &t) const {
     return transition<front::event<E>, G, aux::zero_wrapper<T>>{e, g, aux::zero_wrapper<T>{t}};
   }
-  front::event<E> e;
-  G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
 };
 template <class E, class G, class A>
 struct transition<front::event<E>, G, A> {
-  front::event<E> e;
-  G g;
-  A a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
 };
 template <class S2, class G, class A>
 struct transition<state<S2>, G, A> : transition<state<internal>, state<S2>, front::event<back::anonymous>, G, A> {
@@ -3161,13 +3166,13 @@ struct transition_eg<front::event<E>, G> {
   constexpr auto operator/(const T &t) const {
     return transition<front::event<E>, G, aux::zero_wrapper<T>>{e, g, aux::zero_wrapper<T>{t}};
   }
-  front::event<E> e;
-  G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
 };
 template <class E, class A>
 struct transition_ea<front::event<E>, A> {
-  front::event<E> e;
-  A a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS front::event<E> e;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
 };
 template <class S1, class S2, class G, class A>
 struct transition<state<S1>, transition<state<S2>, G, A>>
@@ -3326,8 +3331,8 @@ struct transition<state<S1>, state<S2>, front::event<E>, G, A> {
     }
     return false;
   }
-  G g;
-  A a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
 };
 template <class S2, class E, class G, class A>
 struct transition<state<internal>, state<S2>, front::event<E>, G, A> {
@@ -3348,8 +3353,8 @@ struct transition<state<internal>, state<S2>, front::event<E>, G, A> {
     }
     return false;
   }
-  G g;
-  A a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
 };
 template <class S1, class S2, class E, class A>
 struct transition<state<S1>, state<S2>, front::event<E>, always, A> {
@@ -3376,7 +3381,7 @@ struct transition<state<S1>, state<S2>, front::event<E>, always, A> {
     }
     return true;
   }
-  A a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
 };
 template <class S2, class E, class A>
 struct transition<state<internal>, state<S2>, front::event<E>, always, A> {
@@ -3394,7 +3399,7 @@ struct transition<state<internal>, state<S2>, front::event<E>, always, A> {
     call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
     return true;
   }
-  A a;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS A a;
 };
 template <class S1, class S2, class E, class G>
 struct transition<state<S1>, state<S2>, front::event<E>, G, none> {
@@ -3423,7 +3428,7 @@ struct transition<state<S1>, state<S2>, front::event<E>, G, none> {
     }
     return false;
   }
-  G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
 };
 template <class S2, class E, class G>
 struct transition<state<internal>, state<S2>, front::event<E>, G, none> {
@@ -3440,7 +3445,7 @@ struct transition<state<internal>, state<S2>, front::event<E>, G, none> {
   constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &) {
     return call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs);
   }
-  G g;
+  BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS G g;
 };
 template <class S1, class S2, class E>
 struct transition<state<S1>, state<S2>, front::event<E>, always, none> {
@@ -3527,6 +3532,7 @@ constexpr auto make_transition_table(Ts... ts) {
   return aux::pool<Ts...>{ts...};
 }
 BOOST_SML_NAMESPACE_END
+#undef BOOST_SML_DETAIL_NO_UNIQUE_ADDRESS
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE
 #if defined(__clang__)
