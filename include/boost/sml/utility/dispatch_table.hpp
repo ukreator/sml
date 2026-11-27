@@ -45,19 +45,15 @@ namespace detail {
 
 template <int Id, class TEvent = void>
 struct dispatch_event_impl {
-  template <class SM, class T, BOOST_SML_DETAIL_REQUIRES(aux::is_constructible<TEvent>::value &&aux::always<T>::value)>
-  static bool execute(SM &sm, const T &) {
-    return sm.process_event(TEvent());
-  }
-
-  template <class SM, class T, BOOST_SML_DETAIL_REQUIRES(aux::is_constructible<TEvent, T>::value)>
+  template <class SM, class T>
   static bool execute(SM &sm, const T &data) {
-    return sm.process_event(TEvent(data));
-  }
-
-  template <class SM, class T, BOOST_SML_DETAIL_REQUIRES(aux::is_constructible<TEvent, T, int>::value)>
-  static bool execute(SM &sm, const T &data) {
-    return sm.process_event(TEvent(data, Id));
+    if constexpr (aux::is_constructible<TEvent, T, int>::value) {
+      return sm.process_event(TEvent(data, Id));
+    } else if constexpr (aux::is_constructible<TEvent, T>::value) {
+      return sm.process_event(TEvent(data));
+    } else {
+      return sm.process_event(TEvent());
+    }
   }
 };
 

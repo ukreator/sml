@@ -887,15 +887,16 @@ constexpr missing_ctor_parameter<T> try_get_ref(const TPool *, ...) { return {};
 
 // slot_get<TSlot, T>: a pointer slot only reads a pointer dep and a reference or value slot never reads one;
 // a dep of the other kind counts as missing (#727).
-template <class TSlot, class T, class TPool,
-          BOOST_SML_DETAIL_REQUIRES(is_pointer_slot<TSlot>::value == is_pointer_slot<lookup_t<T, TPool>>::value)>
-constexpr lookup_t<T, TPool> slot_get(const TPool *object) { return try_get<T>(object); }
-template <class TSlot, class T, class TPool,
-          BOOST_SML_DETAIL_REQUIRES(is_pointer_slot<TSlot>::value && !is_pointer_slot<lookup_t<T, TPool>>::value)>
-constexpr missing_ctor_parameter<T> slot_get(const TPool *) { return {}; }
-template <class TSlot, class T, class TPool,
-          BOOST_SML_DETAIL_REQUIRES(!is_pointer_slot<TSlot>::value && is_pointer_slot<lookup_t<T, TPool>>::value)>
-constexpr auto slot_get(const TPool *object) -> decltype(try_get_ref<T>(object, 0)) { return try_get_ref<T>(object, 0); }
+template <class TSlot, class T, class TPool>
+constexpr decltype(auto) slot_get(const TPool *object) {
+  if constexpr (is_pointer_slot<TSlot>::value == is_pointer_slot<lookup_t<T, TPool>>::value) {
+    return try_get<T>(object);
+  } else if constexpr (is_pointer_slot<TSlot>::value) {
+    return missing_ctor_parameter<T>{};
+  } else {
+    return try_get_ref<T>(object, 0);
+  }
+}
 
 // get<T> / cget<T>: direct O(1) access via static_cast — T must be in pool.
 template <class T, class TPool>
@@ -1500,7 +1501,7 @@ template <class T, class... Ts>
 struct transitions<T, Ts...> {
   template <class TEvent, class SM, class TDeps, class TSubs>
   constexpr static bool execute(const TEvent &event, SM &sm, TDeps &deps, TSubs &subs, typename SM::state_t &current_state) {
-    if (aux::get<T>(sm.transitions_).execute(event, sm, deps, subs, current_state, typename SM::has_entry_exits{})) {
+    if (aux::get<T>(sm.transitions_).execute(event, sm, deps, subs, current_state)) {
       return true;
     }
     return transitions<Ts...>::execute(event, sm, deps, subs, current_state);
@@ -1510,7 +1511,7 @@ template <class T>
 struct transitions<T> {
   template <class TEvent, class SM, class TDeps, class TSubs>
   constexpr static bool execute(const TEvent &event, SM &sm, TDeps &deps, TSubs &subs, typename SM::state_t &current_state) {
-    return aux::get<T>(sm.transitions_).execute(event, sm, deps, subs, current_state, typename SM::has_entry_exits{});
+    return aux::get<T>(sm.transitions_).execute(event, sm, deps, subs, current_state);
   }
 };
 template <>
@@ -1563,19 +1564,15 @@ struct transitions_sub<sm<Tsm>, T, Ts...> {
 };
 template <class Tsm>
 struct transitions_sub<sm<Tsm>> {
-  template <class TEvent, class SM, class TDeps, class TSubs,
-            BOOST_SML_DETAIL_REQUIRES(aux::is_base_of<get_generic_t<TEvent>, typename sm_impl<Tsm>::events_ids_t>::value ||
-                                      aux::is_base_of<get_mapped_t<TEvent>, typename sm_impl<Tsm>::events_ids_t>::value ||
-                                      aux::is_base_of<entry_exit, TEvent>::value)>
+  template <class TEvent, class SM, class TDeps, class TSubs>
   constexpr static bool execute(const TEvent &event, SM &, TDeps &deps, TSubs &subs, typename SM::state_t &) {
-    return sub_sm<sm_impl<Tsm>>::get(&subs).process_event(event, deps, subs);
-  }
-  template <class TEvent, class SM, class TDeps, class TSubs,
-            BOOST_SML_DETAIL_REQUIRES(!aux::is_base_of<get_generic_t<TEvent>, typename sm_impl<Tsm>::events_ids_t>::value &&
-                                      !aux::is_base_of<get_mapped_t<TEvent>, typename sm_impl<Tsm>::events_ids_t>::value &&
-                                      !aux::is_base_of<entry_exit, TEvent>::value)>
-  constexpr static bool execute(const TEvent &, SM &, TDeps &, TSubs &, typename SM::state_t &) {
-    return false;
+    if constexpr (aux::is_base_of<get_generic_t<TEvent>, typename sm_impl<Tsm>::events_ids_t>::value ||
+                  aux::is_base_of<get_mapped_t<TEvent>, typename sm_impl<Tsm>::events_ids_t>::value ||
+                  aux::is_base_of<entry_exit, TEvent>::value) {
+      return sub_sm<sm_impl<Tsm>>::get(&subs).process_event(event, deps, subs);
+    } else {
+      return false;
+    }
   }
   template <class, class SM, class TDeps, class TSubs>
   constexpr static bool execute(const anonymous &, SM &, TDeps &deps, TSubs &subs, typename SM::state_t &) {
@@ -2163,7 +2160,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
     return process_event_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, states_t{},
                                                                                     aux::make_index_sequence<regions>{});
 #else
-    return process_event_except_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, has_exceptions{});
+    return process_event_except_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs);
 #endif
   }
   template <class TEvent, class TDeps, class TSubs,
@@ -2175,7 +2172,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
     return process_event_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, states_t{},
                                                                                     aux::make_index_sequence<regions>{});
 #else
-    return process_event_except_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, has_exceptions{});
+    return process_event_except_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs);
 #endif
   }
   template <class TEvent, class TDeps, class TSubs,
@@ -2186,7 +2183,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
     return process_event_impl<get_event_mapping_t<get_mapped_t<TEvent>, mappings>>(event, d, subs, states_t{},
                                                                                    aux::make_index_sequence<regions>{});
 #else
-    return process_event_except_impl<get_event_mapping_t<get_mapped_t<TEvent>, mappings>>(event, d, subs, has_exceptions{});
+    return process_event_except_impl<get_event_mapping_t<get_mapped_t<TEvent>, mappings>>(event, d, subs);
 #endif
   }
   template <class TEvent, class TDeps, class TSubs, class... Ts,
@@ -2208,8 +2205,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
     return process_event_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, states_t{},
                                                                                     current_state);
 #else
-    return process_event_except_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, current_state,
-                                                                                          has_exceptions{});
+    return process_event_except_impl<get_event_mapping_t<get_generic_t<TEvent>, mappings>>(event, d, subs, current_state);
 #endif
   }
   template <class TEvent, class TDeps, class TSubs,
@@ -2225,8 +2221,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
 #if BOOST_SML_DISABLE_EXCEPTIONS
     return process_event_impl<get_event_mapping_t<get_mapped_t<TEvent>, mappings>>(event, d, subs, states_t{}, current_state);
 #else
-    return process_event_except_impl<get_event_mapping_t<get_mapped_t<TEvent>, mappings>>(event, d, subs, current_state,
-                                                                                         has_exceptions{});
+    return process_event_except_impl<get_event_mapping_t<get_mapped_t<TEvent>, mappings>>(event, d, subs, current_state);
 #endif
   }
   template <class TMappings, class TEvent, class TDeps, class TSubs, class... TStates>
@@ -2250,28 +2245,28 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
   }
 #if !BOOST_SML_DISABLE_EXCEPTIONS
   template <class TMappings, class TEvent, class TDeps, class TSubs>
-  constexpr bool process_event_except_impl(const TEvent &event, TDeps &d, TSubs &subs, aux::false_type) {
-    return process_event_impl<TMappings>(event, d, subs, states_t{}, aux::make_index_sequence<regions>{});
-  }
-  template <class TMappings, class TEvent, class TDeps, class TSubs>
-  constexpr bool process_event_except_impl(const TEvent &event, TDeps &d, TSubs &subs, state_t &current_state, aux::false_type) {
-    return process_event_impl<TMappings>(event, d, subs, states_t{}, current_state);
-  }
-  template <class TMappings, class TEvent, class TDeps, class TSubs>
-  bool process_event_except_impl(const TEvent &event, TDeps &d, TSubs &subs, state_t &current_state,
-                                aux::true_type) noexcept {
-    try {
-      return process_event_impl<TMappings>(event, d, subs, states_t{}, current_state);
-    } catch (...) {
-      return process_exception(d, subs, exceptions{});
+  constexpr bool process_event_except_impl(const TEvent &event, TDeps &d, TSubs &subs) {
+    if constexpr (has_exceptions::value) {
+      try {
+        return process_event_impl<TMappings>(event, d, subs, states_t{}, aux::make_index_sequence<regions>{});
+      } catch (...) {
+        return process_exception(d, subs, exceptions{});
+      }
+    } else {
+      return process_event_impl<TMappings>(event, d, subs, states_t{}, aux::make_index_sequence<regions>{});
     }
   }
   template <class TMappings, class TEvent, class TDeps, class TSubs>
-  bool process_event_except_impl(const TEvent &event, TDeps &d, TSubs &subs, aux::true_type) {
-    try {
-      return process_event_impl<TMappings>(event, d, subs, states_t{}, aux::make_index_sequence<regions>{});
-    } catch (...) {
-      return process_exception(d, subs, exceptions{});
+  constexpr bool process_event_except_impl(const TEvent &event, TDeps &d, TSubs &subs,
+                                           state_t &current_state) noexcept(has_exceptions::value) {
+    if constexpr (has_exceptions::value) {
+      try {
+        return process_event_impl<TMappings>(event, d, subs, states_t{}, current_state);
+      } catch (...) {
+        return process_exception(d, subs, exceptions{});
+      }
+    } else {
+      return process_event_impl<TMappings>(event, d, subs, states_t{}, current_state);
     }
   }
   template <class TDeps, class TSubs>
@@ -2348,7 +2343,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
     return process_event_impl<get_event_mapping_t<TEvent, mappings>>(event, d, subs, states_t{},
                                                                      aux::make_index_sequence<regions>{});
 #else
-    return process_event_except_impl<get_event_mapping_t<TEvent, mappings>>(event, d, subs, has_exceptions{});
+    return process_event_except_impl<get_event_mapping_t<TEvent, mappings>>(event, d, subs);
 #endif
   }
   template <class TDeps, class TSubs, class TDeferQueue, class... TEvents>
@@ -2404,11 +2399,11 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
   defer_flag_t defer_again_ = defer_flag_t{};
   typename defer_t::const_iterator defer_it_{};
   typename defer_t::const_iterator defer_end_{};
-  constexpr void clear_deferred_events() { clear_deferred_impl_(aux::integral_constant<bool, !aux::is_same<defer_t, no_policy>::value>{}); }
-
- private:
-  constexpr void clear_deferred_impl_(aux::false_type) {}
-  constexpr void clear_deferred_impl_(aux::true_type) { defer_.clear(); }
+  constexpr void clear_deferred_events() {
+    if constexpr (!aux::is_same<defer_t, no_policy>::value) {
+      defer_.clear();
+    }
+  }
 };
 // Lower the explicit_deps policy to a dep list joined into the pool (#437).
 // Types are const-/ref-normalised to `T&` so they match how pool_type keys deps.
@@ -2468,13 +2463,13 @@ class sm {
   constexpr sm(sm &&) = default;
   constexpr sm &operator=(const sm &) = default;
   constexpr sm &operator=(sm &&) = default;
-  template <class TEvent, BOOST_SML_DETAIL_REQUIRES(aux::is_base_of<TEvent, events_ids>::value)>
+  template <class TEvent>
   constexpr bool process_event(const TEvent &event) {
-    return aux::get<sm_impl<Tsm>>(sub_sms_).process_event(event, deps_, sub_sms_);
-  }
-  template <class TEvent, BOOST_SML_DETAIL_REQUIRES(!aux::is_base_of<TEvent, events_ids>::value)>
-  constexpr bool process_event(const TEvent &event) {
-    return aux::get<sm_impl<Tsm>>(sub_sms_).process_event(unexpected_event<_, TEvent>{event}, deps_, sub_sms_);
+    if constexpr (aux::is_base_of<TEvent, events_ids>::value) {
+      return aux::get<sm_impl<Tsm>>(sub_sms_).process_event(event, deps_, sub_sms_);
+    } else {
+      return aux::get<sm_impl<Tsm>>(sub_sms_).process_event(unexpected_event<_, TEvent>{event}, deps_, sub_sms_);
+    }
   }
   // Public entry point: drain events queued after process_event returned (#456).
   constexpr void flush_queue() {
@@ -2488,29 +2483,23 @@ class sm {
     constexpr auto regions = sm_impl_t::regions;
     aux::cget<sm_impl_t>(sub_sms_).visit_current_states(visitor, states_t{}, aux::make_index_sequence<regions>{});
   }
-  template <class T = aux::identity<sm_t>, class TState,
-            BOOST_SML_DETAIL_REQUIRES(sm_impl<typename Tsm::template rebind<typename T::type>>::regions == 1)>
+  template <class T = aux::identity<sm_t>, class TState>
   constexpr bool is(const TState &) const {
     using type = typename T::type;
     using sm_impl_t = sm_impl<typename Tsm::template rebind<type>>;
     using state_t = typename sm_impl_t::state_t;
     using states_ids_t = typename sm_impl_t::states_ids_t;
-    return aux::get_id<state_t, typename TState::type>((states_ids_t *)0) == aux::cget<sm_impl_t>(sub_sms_).current_state_[0];
-  }
-  template <class T = aux::identity<sm_t>, class TState,
-            BOOST_SML_DETAIL_REQUIRES(sm_impl<typename Tsm::template rebind<typename T::type>>::regions != 1)>
-  constexpr bool is(const TState &) const {
-    using type = typename T::type;
-    using sm_impl_t = sm_impl<typename Tsm::template rebind<type>>;
-    using state_t = typename sm_impl_t::state_t;
-    using states_ids_t = typename sm_impl_t::states_ids_t;
-    auto result = false;
-    visit_current_states<T>([&](auto state) {
-      (void)state;
-      result |= (aux::get_id<state_t, typename TState::type>((states_ids_t *)0) ==
-                 aux::get_id<state_t, typename decltype(state)::type>((states_ids_t *)0));
-    });
-    return result;
+    if constexpr (sm_impl_t::regions == 1) {
+      return aux::get_id<state_t, typename TState::type>((states_ids_t *)0) == aux::cget<sm_impl_t>(sub_sms_).current_state_[0];
+    } else {
+      auto result = false;
+      visit_current_states<T>([&](auto state) {
+        (void)state;
+        result |= (aux::get_id<state_t, typename TState::type>((states_ids_t *)0) ==
+                   aux::get_id<state_t, typename decltype(state)::type>((states_ids_t *)0));
+      });
+      return result;
+    }
   }
   template <class T = aux::identity<sm_t>, template <class...> class TState>
   constexpr bool is(const TState<terminate_state> &) const {
@@ -2672,19 +2661,14 @@ template <class TEvent, class TLogger>
 struct call<TEvent, aux::type_list<>, TLogger> {
   template <class T, class Tsm, class TDeps, class TSubs>
   constexpr static auto execute(T object, const TEvent &event, Tsm &, TDeps &deps, TSubs &) {
-    using result_type = decltype(object());
-    return execute_impl<typename Tsm::sm_t>(aux::type_wrapper<result_type>{}, object, event, deps);
-  }
-  template <class Tsm, class T, class TDeps>
-  constexpr static auto execute_impl(const aux::type_wrapper<bool> &, T object, const TEvent &event, TDeps &deps) {
-    const auto result = object();
-    back::policies::log_guard<Tsm>(aux::type_wrapper<TLogger>{}, deps, object, event, result);
-    return result;
-  }
-  template <class Tsm, class T, class TDeps>
-  constexpr static auto execute_impl(const aux::type_wrapper<void> &, T object, const TEvent &event, TDeps &deps) {
-    back::policies::log_action<Tsm>(aux::type_wrapper<TLogger>{}, deps, object, event);
-    object();
+    if constexpr (aux::is_same<decltype(object()), bool>::value) {
+      const auto result = object();
+      back::policies::log_guard<typename Tsm::sm_t>(aux::type_wrapper<TLogger>{}, deps, object, event, result);
+      return result;
+    } else {
+      back::policies::log_action<typename Tsm::sm_t>(aux::type_wrapper<TLogger>{}, deps, object, event);
+      object();
+    }
   }
 };
 template <class TEvent>
@@ -2698,19 +2682,14 @@ template <class TEvent, class TLogger>
 struct call<TEvent, aux::type_list<TEvent>, TLogger> {
   template <class T, class Tsm, class TDeps, class TSubs>
   constexpr static auto execute(T object, const TEvent &event, Tsm &, TDeps &deps, TSubs &) {
-    using result_type = decltype(object(event));
-    return execute_impl<typename Tsm::sm_t>(aux::type_wrapper<result_type>{}, object, event, deps);
-  }
-  template <class Tsm, class T, class TDeps>
-  constexpr static auto execute_impl(const aux::type_wrapper<bool> &, T object, const TEvent &event, TDeps &deps) {
-    const auto result = object(event);
-    back::policies::log_guard<Tsm>(aux::type_wrapper<TLogger>{}, deps, object, event, result);
-    return result;
-  }
-  template <class Tsm, class T, class TDeps>
-  constexpr static auto execute_impl(const aux::type_wrapper<void> &, T object, const TEvent &event, TDeps &deps) {
-    back::policies::log_action<Tsm>(aux::type_wrapper<TLogger>{}, deps, object, event);
-    object(event);
+    if constexpr (aux::is_same<decltype(object(event)), bool>::value) {
+      const auto result = object(event);
+      back::policies::log_guard<typename Tsm::sm_t>(aux::type_wrapper<TLogger>{}, deps, object, event, result);
+      return result;
+    } else {
+      back::policies::log_action<typename Tsm::sm_t>(aux::type_wrapper<TLogger>{}, deps, object, event);
+      object(event);
+    }
   }
 };
 template <class TEvent>
@@ -2738,19 +2717,14 @@ template <class TEvent, class... Ts, class TLogger>
 struct call<TEvent, aux::type_list<Ts...>, TLogger> {
   template <class T, class Tsm, class TDeps, class TSubs>
   constexpr static auto execute(T object, const TEvent &event, Tsm &sm, TDeps &deps, TSubs &subs) {
-    using result_type = decltype(object(get_arg(aux::type_wrapper<Ts>{}, event, sm, deps, subs, 0)...));
-    return execute_impl<typename Tsm::sm_t>(aux::type_wrapper<result_type>{}, object, event, sm, deps, subs);
-  }
-  template <class Tsm, class T, class SM, class TDeps, class TSubs>
-  constexpr static auto execute_impl(const aux::type_wrapper<bool> &, T object, const TEvent &event, SM &sm, TDeps &deps, TSubs &subs) {
-    const auto result = object(get_arg(aux::type_wrapper<Ts>{}, event, sm, deps, subs, 0)...);
-    back::policies::log_guard<Tsm>(aux::type_wrapper<TLogger>{}, deps, object, event, result);
-    return result;
-  }
-  template <class Tsm, class T, class SM, class TDeps, class TSubs>
-  constexpr static auto execute_impl(const aux::type_wrapper<void> &, T object, const TEvent &event, SM &sm, TDeps &deps, TSubs &subs) {
-    back::policies::log_action<Tsm>(aux::type_wrapper<TLogger>{}, deps, object, event);
-    object(get_arg(aux::type_wrapper<Ts>{}, event, sm, deps, subs, 0)...);
+    if constexpr (aux::is_same<decltype(object(get_arg(aux::type_wrapper<Ts>{}, event, sm, deps, subs, 0)...)), bool>::value) {
+      const auto result = object(get_arg(aux::type_wrapper<Ts>{}, event, sm, deps, subs, 0)...);
+      back::policies::log_guard<typename Tsm::sm_t>(aux::type_wrapper<TLogger>{}, deps, object, event, result);
+      return result;
+    } else {
+      back::policies::log_action<typename Tsm::sm_t>(aux::type_wrapper<TLogger>{}, deps, object, event);
+      object(get_arg(aux::type_wrapper<Ts>{}, event, sm, deps, subs, 0)...);
+    }
   }
 };
 template <class... Ts>
@@ -3294,38 +3268,19 @@ template<class T>
 constexpr bool is_composite_state_v = is_composite_state<T>::value;
 } // namespace detail
 
-// C++14-compatible tag-dispatch helper for update_composite_states.
-// Forward-declared here so update_composite_states below can call it;
-// definitions follow after update_composite_states (to allow the
-// true_type body to call update_composite_states recursively).
-template <class T, class TSubs>
-constexpr void recurse_composite(TSubs &, aux::false_type);
-template <class T, class TSubs>
-constexpr void recurse_composite(TSubs &subs, aux::true_type);
-
 template <class T, class TSubs, class... Ts>
 constexpr void update_composite_states(TSubs &subs, aux::false_type, Ts &&...) {
   auto &sm = back::sub_sm<T>::get(&subs);
   sm.initialize(typename T::initial_states_t{});
   sm.clear_deferred_events();
 
-  aux::for_each(typename T::initial_states_t{},
-                [&](auto state_identity){
-                  using state_t = typename decltype(state_identity)::type;
-                  recurse_composite<state_t>(
-                      subs,
-                      aux::integral_constant<bool, detail::is_composite_state_v<state_t>>{});
-                });
-}
-
-// Definitions after update_composite_states so the true_type body can
-// call update_composite_states<sm_impl_t> which is now fully declared.
-template <class T, class TSubs>
-constexpr void recurse_composite(TSubs &, aux::false_type) {}
-template <class T, class TSubs>
-constexpr void recurse_composite(TSubs &subs, aux::true_type) {
-  using sm_impl_t = aux::apply_t<back::sm_impl, T>;
-  update_composite_states<sm_impl_t>(subs, aux::false_type{});
+  aux::for_each(typename T::initial_states_t{}, [&](auto state_identity) {
+    using state_t = typename decltype(state_identity)::type;
+    if constexpr (detail::is_composite_state_v<state_t>) {
+      using sm_impl_t = aux::apply_t<back::sm_impl, state_t>;
+      update_composite_states<sm_impl_t>(subs, aux::false_type{});
+    }
+  });
 }
 template <class SM, class TDeps, class TSubs, class TSrcState, class TDstState>
 constexpr void update_current_state(SM &, TDeps &deps, TSubs &, typename SM::state_t &current_state,
@@ -3356,25 +3311,18 @@ struct transition<state<S1>, state<S2>, front::event<E>, G, A> {
   using deps = aux::apply_t<aux::unique_t, aux::join_t<get_deps_t<G, E>, get_deps_t<A, E>>>;
   constexpr transition(const G &g_init, const A &a_init) : g(g_init), a(a_init) {}
   template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::true_type) {
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state) {
     if (call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs)) {
-      sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+      if constexpr (SM::has_entry_exits::value) {
+        sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+      }
       update_current_state(sm, d, subs, current_state,
                            aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
                            state<dst_state>{});
       call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
-      sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
-      return true;
-    }
-    return false;
-  }
-  template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::false_type) {
-    if (call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs)) {
-      update_current_state(sm, d, subs, current_state,
-                           aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
-                           state<dst_state>{});
-      call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
+      if constexpr (SM::has_entry_exits::value) {
+        sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
+      }
       return true;
     }
     return false;
@@ -3393,8 +3341,8 @@ struct transition<state<internal>, state<S2>, front::event<E>, G, A> {
   using action = A;
   using deps = aux::apply_t<aux::unique_t, aux::join_t<get_deps_t<G, E>, get_deps_t<A, E>>>;
   constexpr transition(const G &g_init, const A &a_init) : g(g_init), a(a_init) {}
-  template <class TEvent, class SM, class TDeps, class TSubs, class... Ts>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &, Ts &&...) {
+  template <class TEvent, class SM, class TDeps, class TSubs>
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &) {
     if (call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs)) {
       call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
       return true;
@@ -3416,21 +3364,17 @@ struct transition<state<S1>, state<S2>, front::event<E>, always, A> {
   using deps = aux::apply_t<aux::unique_t, get_deps_t<A, E>>;
   constexpr transition(always, const A &a_init) : a(a_init) {}
   template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::true_type) {
-    sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state) {
+    if constexpr (SM::has_entry_exits::value) {
+      sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+    }
     update_current_state(sm, d, subs, current_state,
                          aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
                          state<dst_state>{});
     call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
-    sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
-    return true;
-  }
-  template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::false_type) {
-    update_current_state(sm, d, subs, current_state,
-                         aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
-                         state<dst_state>{});
-    call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
+    if constexpr (SM::has_entry_exits::value) {
+      sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
+    }
     return true;
   }
   A a;
@@ -3446,8 +3390,8 @@ struct transition<state<internal>, state<S2>, front::event<E>, always, A> {
   using action = A;
   using deps = aux::apply_t<aux::unique_t, get_deps_t<A, E>>;
   constexpr transition(always, const A &a_init) : a(a_init) {}
-  template <class TEvent, class SM, class TDeps, class TSubs, class... Ts>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &, Ts &&...) {
+  template <class TEvent, class SM, class TDeps, class TSubs>
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &) {
     call<TEvent, args_t<A, TEvent>, typename SM::logger_t>::execute(a, ev, sm, d, subs);
     return true;
   }
@@ -3465,23 +3409,17 @@ struct transition<state<S1>, state<S2>, front::event<E>, G, none> {
   using deps = aux::apply_t<aux::unique_t, get_deps_t<G, E>>;
   constexpr transition(const G &g_init, const none &) : g(g_init) {}
   template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::true_type) {
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state) {
     if (call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs)) {
-      sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+      if constexpr (SM::has_entry_exits::value) {
+        sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+      }
       update_current_state(sm, d, subs, current_state,
                            aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
                            state<dst_state>{});
-      sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
-      return true;
-    }
-    return false;
-  }
-  template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::false_type) {
-    if (call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs)) {
-      update_current_state(sm, d, subs, current_state,
-                           aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
-                           state<dst_state>{});
+      if constexpr (SM::has_entry_exits::value) {
+        sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
+      }
       return true;
     }
     return false;
@@ -3499,8 +3437,8 @@ struct transition<state<internal>, state<S2>, front::event<E>, G, none> {
   using action = none;
   using deps = aux::apply_t<aux::unique_t, get_deps_t<G, E>>;
   constexpr transition(const G &g_init, const none &) : g(g_init) {}
-  template <class TEvent, class SM, class TDeps, class TSubs, class... Ts>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &, Ts &&...) {
+  template <class TEvent, class SM, class TDeps, class TSubs>
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &) {
     return call<TEvent, args_t<G, TEvent>, typename SM::logger_t>::execute(g, ev, sm, d, subs);
   }
   G g;
@@ -3517,19 +3455,16 @@ struct transition<state<S1>, state<S2>, front::event<E>, always, none> {
   using deps = aux::type_list<>;
   constexpr transition(always, const none &) {}
   template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::true_type) {
-    sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+  constexpr bool execute(const TEvent &ev, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state) {
+    if constexpr (SM::has_entry_exits::value) {
+      sm.process_internal_event(back::on_exit<back::_, TEvent>{ev}, d, subs, current_state);
+    }
     update_current_state(sm, d, subs, current_state,
                          aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
                          state<dst_state>{});
-    sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
-    return true;
-  }
-  template <class TEvent, class SM, class TDeps, class TSubs>
-  constexpr bool execute(const TEvent &, SM &sm, TDeps &d, TSubs &subs, typename SM::state_t &current_state, aux::false_type) {
-    update_current_state(sm, d, subs, current_state,
-                         aux::get_id<typename SM::state_t, dst_state>((typename SM::states_ids_t *)0), state<src_state>{},
-                         state<dst_state>{});
+    if constexpr (SM::has_entry_exits::value) {
+      sm.process_internal_event(back::on_entry<back::_, TEvent>{ev}, d, subs, current_state);
+    }
     return true;
   }
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(aux::byte);
@@ -3545,8 +3480,8 @@ struct transition<state<internal>, state<S2>, front::event<E>, always, none> {
   using action = none;
   using deps = aux::type_list<>;
   constexpr transition(always, const none &) {}
-  template <class TEvent, class SM, class TDeps, class TSubs, class... Ts>
-  constexpr bool execute(const TEvent &, SM &, TDeps &, TSubs &, typename SM::state_t &, Ts &&...) {
+  template <class TEvent, class SM, class TDeps, class TSubs>
+  constexpr bool execute(const TEvent &, SM &, TDeps &, TSubs &, typename SM::state_t &) {
     return true;
   }
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(aux::byte);
