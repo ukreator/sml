@@ -927,7 +927,6 @@ test composite_nontrivial_exit = [] {
   }
 };
 
-#if defined(__cpp_noexcept_function_type)
 test member_functions_as_actions_and_guards = [] {
   struct class0 {
     void action(int& i) { ++i; }
@@ -969,7 +968,6 @@ test member_functions_as_actions_and_guards = [] {
     expect(i == 3);
   }
 };
-#endif
 
 #if !defined(_MSC_VER)
 test general_transition_overload = [] {

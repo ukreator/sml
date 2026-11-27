@@ -57,7 +57,6 @@ test action_wrap_event_and_dep = [] {
     expect(sm.is(sml::X));
 };
 
-#if __cplusplus >= 202002L
 template <typename T>
 concept HasCalled = requires(T t) { t.called; };
 
@@ -75,4 +74,3 @@ test action_wrap_constrained_auto = [] {
     expect(dep.called == 1);
     expect(sm.is(sml::X));
 };
-#endif

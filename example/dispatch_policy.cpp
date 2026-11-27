@@ -70,7 +70,6 @@ int main() {
     sm.process_event(ping{});
   }
 
-#if defined(__cpp_fold_expressions)
   {
     sml::sm<dispatch_policy, sml::dispatch<sml::back::policies::fold_expr>> sm{};
     sm.process_event(connect{});
@@ -81,5 +80,4 @@ int main() {
     sm.process_event(established{});
     sm.process_event(ping{});
   }
-#endif
 }

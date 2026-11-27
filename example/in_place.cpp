@@ -10,7 +10,6 @@
 #include <iostream>
 
 int main() {
-#if defined(__cpp_deduction_guides)
   namespace sml = boost::sml;
 
   struct start {};
@@ -22,5 +21,4 @@ int main() {
 
   sm.process_event(start{});
   assert(sm.is(sml::X));
-#endif
 }

@@ -42,9 +42,7 @@ test sm_dispatch = [] {
   test(sml::dispatch<sml::back::policies::jump_table>{});
   test(sml::dispatch<sml::back::policies::branch_stm>{});
   test(sml::dispatch<sml::back::policies::switch_stm>{});
-#if defined(__cpp_fold_expressions)
   test(sml::dispatch<sml::back::policies::fold_expr>{});
-#endif
 };
 
 test sm_dispatch_orthogonal_regions = [] {
@@ -71,9 +69,7 @@ test sm_dispatch_orthogonal_regions = [] {
   test(sml::dispatch<sml::back::policies::jump_table>{});
   test(sml::dispatch<sml::back::policies::branch_stm>{});
   test(sml::dispatch<sml::back::policies::switch_stm>{});
-#if defined(__cpp_fold_expressions)
   test(sml::dispatch<sml::back::policies::fold_expr>{});
-#endif
 };
 
 test sm_dispatch_unexpected_event = [] {
@@ -100,7 +96,5 @@ test sm_dispatch_unexpected_event = [] {
   test(sml::dispatch<sml::back::policies::jump_table>{});
   test(sml::dispatch<sml::back::policies::branch_stm>{});
   test(sml::dispatch<sml::back::policies::switch_stm>{});
-#if defined(__cpp_fold_expressions)
   test(sml::dispatch<sml::back::policies::fold_expr>{});
-#endif
 };

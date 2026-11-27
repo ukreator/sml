@@ -4,17 +4,9 @@
 // cppcheck-suppress missingIncludeSystem
 #include <cstddef>
 // cppcheck-suppress missingIncludeSystem
-#include <vector>
-#if defined(__has_include)
-#if __has_include(<version>)
-// cppcheck-suppress missingIncludeSystem
-#include <version>
-#endif
-#endif
-#if defined(__cpp_lib_expected)
-// cppcheck-suppress missingIncludeSystem
 #include <expected>
-#endif
+// cppcheck-suppress missingIncludeSystem
+#include <vector>
 
 namespace sml = boost::sml;
 
@@ -73,7 +65,6 @@ test default_dep_with_initializer_list_ctor_is_empty = [] {
   expect(sm.is(sml::X));
 };
 
-#if defined(__cpp_lib_expected)
 struct expected_first_member718 {
   std::expected<int, int> member;
 };
@@ -95,4 +86,3 @@ test default_dep_with_std_expected_first_member_is_shared = [] {
   expect(value_on_event == 1);
   expect(sm.is(sml::X));
 };
-#endif

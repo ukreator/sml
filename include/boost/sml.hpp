@@ -6,12 +6,9 @@
 //
 #ifndef BOOST_SML_HPP
 #define BOOST_SML_HPP
-#if (__cplusplus < 201305L && _MSC_VER < 1900)
-#error "[Boost::ext].SML requires C++14 support (Clang-3.4+, GCC-5.1+, MSVC-2015+)"
+#if (__cplusplus < 202302L && (!defined(_MSVC_LANG) || _MSVC_LANG < 202004L))
+#error "[Boost::ext].SML requires C++23 support"
 #else
-#if defined(__ICCARM__) && __IAR_SYSTEMS_ICC__ < 8
-#error "[Boost::ext].SML requires C++14 support (IAR C/C++ ARM 8.1+)"
-#endif
 #define BOOST_SML_VERSION 1'2'0
 #define BOOST_SML_NAMESPACE_BEGIN \
   namespace boost {               \
@@ -24,10 +21,7 @@
   }                             \
   }
 #if defined(__clang__)
-#define BOOST_SML_DETAIL_UNUSED __attribute__((unused))
 #define BOOST_SML_DETAIL_ALWAYS_INLINE __attribute__((always_inline))
-#define BOOST_SML_DETAIL_VT_INIT \
-  {}
 // Zero-size array trick shrinks SM objects but triggers UBSan "insufficient
 // object size" at -O2+ (issue #249).  Opt in via BOOST_SML_CFG_ENABLE_MIN_SIZE;
 // the old BOOST_SML_CFG_DISABLE_MIN_SIZE remains honoured for backward compat.
@@ -37,19 +31,14 @@
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #endif
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...)
-#define BOOST_SML_DETAIL_TEMPLATE_KEYWORD template
 #pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wgnu-string-literal-operator-template"
 #pragma clang diagnostic ignored "-Wzero-length-array"
 #elif defined(__GNUC__)
 #if !defined(__has_builtin)
 #define BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN
 #define __has_builtin(...) 0
 #endif
-#define BOOST_SML_DETAIL_UNUSED __attribute__((unused))
 #define BOOST_SML_DETAIL_ALWAYS_INLINE __attribute__((always_inline))
-#define BOOST_SML_DETAIL_VT_INIT \
-  {}
 // Zero-size array trick shrinks SM objects but triggers UBSan "insufficient
 // object size" at -O2+ (issue #249).  Opt in via BOOST_SML_CFG_ENABLE_MIN_SIZE;
 // the old BOOST_SML_CFG_DISABLE_MIN_SIZE remains honoured for backward compat.
@@ -59,7 +48,6 @@
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #endif
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
-#define BOOST_SML_DETAIL_TEMPLATE_KEYWORD template
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
 #if defined(__GNUC__) && (__GNUC__ >= 10)
@@ -69,16 +57,9 @@
 #define BOOST_SML_DETAIL_DEFINED_HAS_BUILTIN
 #define __has_builtin(...) __has_builtin##__VA_ARGS__
 #define __has_builtin__make_integer_seq(...) 1
-#define BOOST_SML_DETAIL_UNUSED
 #define BOOST_SML_DETAIL_ALWAYS_INLINE __forceinline
-#define BOOST_SML_DETAIL_VT_INIT
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
-#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER >= 1910  // MSVC 2017
-#define BOOST_SML_DETAIL_TEMPLATE_KEYWORD template
-#else
-#define BOOST_SML_DETAIL_TEMPLATE_KEYWORD
-#endif
 #pragma warning(disable : 4503)
 #pragma warning(disable : 4200)
 #elif defined(__ICCARM__)
@@ -87,12 +68,8 @@
 #define __has_builtin(...) 0
 #endif
 /* Needs IAR language extensions */
-#define BOOST_SML_DETAIL_UNUSED __attribute__((unused))
-#define BOOST_SML_DETAIL_VT_INIT \
-  {}
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(...) static_assert(true, "")
 #define BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(...) __VA_ARGS__ ? __VA_ARGS__ : 1
-#define BOOST_SML_DETAIL_TEMPLATE_KEYWORD template
 #endif
 BOOST_SML_NAMESPACE_BEGIN
 #define BOOST_SML_DETAIL_REQUIRES(...) typename aux::enable_if<__VA_ARGS__, int>::type = 0
@@ -213,7 +190,6 @@ template <class R, class T, class... TArgs>
 struct function_traits<R (T::*)(TArgs...) const> {
   using args = type_list<TArgs...>;
 };
-#if defined(__cpp_noexcept_function_type)
 template <class R, class... TArgs>
 struct function_traits<R (*)(TArgs...) noexcept> {
   using args = type_list<TArgs...>;
@@ -230,7 +206,6 @@ template <class R, class T, class... TArgs>
 struct function_traits<R (T::*)(TArgs...) const noexcept> {
   using args = type_list<TArgs...>;
 };
-#endif
 template <class T>
 using function_traits_t = typename function_traits<T>::args;
 template <class T>
@@ -269,14 +244,9 @@ template <class T>
 using remove_pointer_t = typename remove_pointer<T>::type;
 }  // namespace aux
 namespace aux {
-using swallow = int[];
 template<typename F, template<class...> class L, class... Ts>
 void for_each(L<Ts...>, F f) {
-#if defined(__cpp_fold_expressions)
-  (f(identity<Ts>{}),...);
-#else
-  (void)aux::swallow{0, (f(identity<Ts>{}), 0)...};
-#endif
+  (f(identity<Ts>{}), ...);
 }
 template <int...>
 struct index_sequence {
@@ -998,7 +968,12 @@ struct size<T<Ts...>> {
 template <int... Ts>
 constexpr int max_element() {
   int max = 0;
-  (void)swallow{0, (Ts > max ? max = Ts : max)...};
+  const int values[] = {0, Ts...};
+  for (int v : values) {
+    if (v > max) {
+      max = v;
+    }
+  }
   return max;
 }
 template <class TExpr, class = void>
@@ -1037,7 +1012,6 @@ struct zero_wrapper<R (*)(TArgs...), T> {
  private:
   type ptr{};
 };
-#if defined(__cpp_noexcept_function_type)
 template <class R, class TBase, class... TArgs, class T>
 struct zero_wrapper<R (TBase::*)(TArgs...) noexcept, T> {
   using type = R (TBase::*)(TArgs...) noexcept;
@@ -1068,16 +1042,11 @@ struct zero_wrapper<R (*)(TArgs...) noexcept, T> {
  private:
   type ptr {};
 };
-#endif
 template <class, class>
 struct zero_wrapper_impl;
 template <class TExpr, class... TArgs>
 struct zero_wrapper_impl<TExpr, type_list<TArgs...>> {
-#if __cplusplus >= 202002L
   constexpr auto operator()(TArgs... args) const { return TExpr{}(args...); }
-#else
-  constexpr auto operator()(TArgs... args) const { return reinterpret_cast<const TExpr &>(*this)(args...); }
-#endif
   BOOST_SML_DETAIL_ZERO_SIZE_ARRAY(byte);
 };
 template <class TExpr>
@@ -1114,8 +1083,6 @@ const char *get_type_name() {
   return detail::get_type_name<T, 71>(__PRETTY_FUNCTION__, make_index_sequence<sizeof(__PRETTY_FUNCTION__) - 71 -2>{});
 #endif
 }
-#if defined(__cpp_nontype_template_parameter_class) || \
-    defined(__cpp_nontype_template_args) && __cpp_nontype_template_args >= 201911L
 template <auto N>
 struct fixed_string {
   static constexpr auto size = N;
@@ -1128,7 +1095,6 @@ struct fixed_string {
 };
 template <auto N>
 fixed_string(char const (&)[N]) -> fixed_string<N - 1>;
-#endif
 template <class T, T...>
 struct string;
 template <char... Chrs>
@@ -1836,7 +1802,6 @@ struct switch_stm {
     }
   }
 };
-#if defined(__cpp_fold_expressions)
 struct fold_expr {
   template <class TMappings, int... Ns, class sm_impl, class State, class TEvent, class TDeps, class TSubs, class... TStates>
   constexpr static bool dispatch_impl(sm_impl &self, State &current_state, aux::index_sequence<Ns...>, const TEvent &event, TDeps &deps,
@@ -1856,7 +1821,6 @@ struct fold_expr {
                                     states);
   }
 };
-#endif
 }  // namespace policies
 }  // namespace back
 namespace back {
@@ -2044,12 +2008,10 @@ template <class T, class R, class TBase, class... TArgs>
 struct callable<T, R (TBase::*)(TArgs...)> : aux::true_type {};
 template <class T, class R, class TBase, class... TArgs>
 struct callable<T, R (TBase::*)(TArgs...) const> : aux::true_type {};
-#if defined(__cpp_noexcept_function_type)
 template <class T, class R, class TBase, class... TArgs>
 struct callable<T, R (TBase::*)(TArgs...) noexcept> : aux::true_type {};
 template <class T, class R, class TBase, class... TArgs>
 struct callable<T, R (TBase::*)(TArgs...) const noexcept> : aux::true_type {};
-#endif
 }  // namespace concepts
 namespace concepts {
 template <class T>
@@ -2178,11 +2140,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
   template <class... TStates>
   constexpr void initialize(const aux::type_list<TStates...> &) {
     auto region = 0;
-#if defined(__cpp_fold_expressions)
     ((current_state_[region++] = aux::get_id<state_t, TStates>((states_ids_t *)0)), ...);
-#else
-    (void)aux::swallow{0, (current_state_[region++] = aux::get_id<state_t, TStates>((states_ids_t *)0), 0)...};
-#endif
   }
   template <class TDeps, class TSubs>
   constexpr void start(TDeps &d, TSubs &subs) {
@@ -2423,11 +2381,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
     using dispatch_table_t = void (*)(const TVisitor &);
     const dispatch_table_t dispatch_table[BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE(sizeof...(TStates))] = {
         &sm_impl::visit_state<TVisitor, TStates>...};
-#if defined(__cpp_fold_expressions)
     (dispatch_table[current_state_[Ns]](visitor), ...);
-#else
-    (void)aux::swallow{0, (dispatch_table[current_state_[Ns]](visitor), 0)...};
-#endif
   }
   template <class TVisitor, class TState>
   constexpr static void visit_state(const TVisitor &visitor) {
@@ -2439,13 +2393,7 @@ struct sm_impl : aux::conditional_t<aux::should_not_subclass_statemachine_class<
   }
   template <int... Ns>
   constexpr bool is_terminated_impl(aux::index_sequence<Ns...>) const {
-#if defined(__cpp_fold_expressions)
     return ((current_state_[Ns] == aux::get_id_safe<state_t, terminate_state>((states_ids_t *)0)) && ...);
-#else
-    auto result = true;
-    (void)aux::swallow{0, (result &= current_state_[Ns] == aux::get_id_safe<state_t, terminate_state>((states_ids_t *)0))...};
-    return result;
-#endif
   }
   transitions_t transitions_{};
   state_t current_state_[regions]{};
@@ -2603,12 +2551,7 @@ class sm {
     using state_t = typename sm_impl_t::state_t;
     auto &sm_impl_ref = aux::get<sm_impl_t>(sub_sms_);
     auto region = 0;
-#if defined(__cpp_fold_expressions)
     ((sm_impl_ref.current_state_[region++] = aux::get_id<state_t, typename TStates::type>((states_ids_t *)0)), ...);
-#else
-    (void)aux::swallow{0,
-                       (sm_impl_ref.current_state_[region++] = aux::get_id<state_t, typename TStates::type>((states_ids_t *)0), 0)...};
-#endif
   }
   template <class T>
   constexpr operator T &() {
@@ -2636,7 +2579,7 @@ aux::type_list<action_base> args1_(...);
 template <class T, class E>
 auto args1_(int) -> aux::function_traits_t<decltype(&T::operator())>;
 template <class T, class E>
-auto args_(int) -> aux::function_traits_t<decltype(&T::BOOST_SML_DETAIL_TEMPLATE_KEYWORD operator()<back::get_event_t<E>>)>;
+auto args_(int) -> aux::function_traits_t<decltype(&T::template operator()<back::get_event_t<E>>)>;
 template <class T, class E>
 auto args_(...) -> decltype(args1_<T, E>(0));
 template <class T, class E>
@@ -2822,13 +2765,7 @@ class seq_ : operator_base {
  private:
   template <int... Ns, class TEvent, class Tsm, class TDeps, class TSubs>
   constexpr void for_all(const aux::index_sequence<Ns...> &, const TEvent &event, Tsm &sm, TDeps &deps, TSubs &subs) {
-#if defined(__cpp_fold_expressions)
     (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&a), event, sm, deps, subs), ...);
-#else
-    (void)aux::swallow{
-        0, (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&a), event, sm, deps, subs),
-            0)...};
-#endif
   }
   aux::tuple<Ts...> a;
 };
@@ -2844,16 +2781,8 @@ class and_ : operator_base {
  private:
   template <int... Ns, class TEvent, class Tsm, class TDeps, class TSubs>
   constexpr auto for_all(const aux::index_sequence<Ns...> &, const TEvent &event, Tsm &sm, TDeps &deps, TSubs &subs) {
-#if defined(__cpp_fold_expressions)
     return (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&g), event, sm, deps, subs) &&
             ...);
-#else
-    auto result = true;
-    (void)aux::swallow{0, (result = result && call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(
-                                                  aux::get_by_id<Ns>(&g), event, sm, deps, subs),
-                           0)...};
-    return result;
-#endif
   }
   aux::tuple<Ts...> g;
 };
@@ -2869,16 +2798,8 @@ class or_ : operator_base {
  private:
   template <int... Ns, class TEvent, class Tsm, class TDeps, class TSubs>
   constexpr auto for_all(const aux::index_sequence<Ns...> &, const TEvent &event, Tsm &sm, TDeps &deps, TSubs &subs) {
-#if defined(__cpp_fold_expressions)
     return (call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(aux::get_by_id<Ns>(&g), event, sm, deps, subs) ||
             ...);
-#else
-    auto result = false;
-    (void)aux::swallow{0, (result = result || call<TEvent, args_t<Ts, TEvent>, typename Tsm::logger_t>::execute(
-                                                  aux::get_by_id<Ns>(&g), event, sm, deps, subs),
-                           0)...};
-    return result;
-#endif
   }
   aux::tuple<Ts...> g;
 };
@@ -2989,7 +2910,6 @@ using sm = back::sm<back::sm_policy<T__, TPolicies...>>;
 template <class T, class... TPolicies>
 using sm = back::sm<back::sm_policy<T, TPolicies...>>;
 #endif
-#if defined(__cpp_deduction_guides)
 namespace front {
 template <class T, class... TPolicies>
 struct sm : back::sm<back::sm_policy<T, TPolicies...>> {
@@ -2997,7 +2917,6 @@ struct sm : back::sm<back::sm_policy<T, TPolicies...>> {
   using back::sm<back::sm_policy<T, TPolicies...>>::sm;
 };
 }  // namespace front
-#endif
 namespace concepts {
 aux::false_type transitional_impl(...);
 template <class T>
@@ -3022,7 +2941,7 @@ struct process {
     TEvent event{};
   };
   template <class TEvent>
-  constexpr auto operator()(const TEvent &event) {
+  constexpr auto operator()(const TEvent &event) const {
     return process_impl<TEvent>{event};
   }
 };
@@ -3358,15 +3277,9 @@ constexpr void update_composite_states(TSubs &subs, aux::true_type, const aux::t
   using state_t = typename T::state_t;
   auto &sm = back::sub_sm<T>::get(&subs);
   sm.clear_deferred_events();
-#if defined(__cpp_fold_expressions)
   ((sm.current_state_[aux::get_id<state_t, THs>((typename T::initial_states_ids_t *)0)] =
         aux::get_id<state_t, THs>((typename T::states_ids_t *)0)),
    ...);
-#else
-  (void)aux::swallow{0, (sm.current_state_[aux::get_id<state_t, THs>((typename T::initial_states_ids_t *)0)] =
-                             aux::get_id<state_t, THs>((typename T::states_ids_t *)0),
-                         0)...};
-#endif
 }
 namespace detail {
 template<class T>
@@ -3640,34 +3553,22 @@ struct transition<state<internal>, state<S2>, front::event<E>, always, none> {
 };
 }  // namespace front
 using _ = back::_;
-#if !(defined(_MSC_VER) && !defined(__clang__))
 template <class TEvent>
-constexpr front::event<TEvent> event{};
-#else
+inline constexpr front::event<TEvent> event{};
 template <class TEvent>
-front::event<TEvent> event BOOST_SML_DETAIL_VT_INIT;
-#endif
+inline constexpr front::event<back::on_entry<_, TEvent>> on_entry{};
 template <class TEvent>
-BOOST_SML_DETAIL_UNUSED front::event<back::on_entry<_, TEvent>> on_entry BOOST_SML_DETAIL_VT_INIT;
+inline constexpr front::event<back::on_exit<_, TEvent>> on_exit{};
 template <class TEvent>
-BOOST_SML_DETAIL_UNUSED front::event<back::on_exit<_, TEvent>> on_exit BOOST_SML_DETAIL_VT_INIT;
-template <class TEvent>
-front::event<back::unexpected_event<TEvent>> unexpected_event BOOST_SML_DETAIL_VT_INIT;
+inline constexpr front::event<back::unexpected_event<TEvent>> unexpected_event{};
 template <class T>
-front::event<back::exception<T>> exception BOOST_SML_DETAIL_VT_INIT;
+inline constexpr front::event<back::exception<T>> exception{};
 using anonymous = back::anonymous;
 using initial = back::initial;
-#if !(defined(_MSC_VER) && !defined(__clang__))
 template <class T>
-constexpr typename front::state_sm<T>::type state{};
-#else
-template <class T>
-typename front::state_sm<T>::type state BOOST_SML_DETAIL_VT_INIT;
-#endif
+inline constexpr typename front::state_sm<T>::type state{};
 #if !(defined(__ICCARM__))
 inline namespace literals {
-#if defined(__cpp_nontype_template_parameter_class) || \
-    defined(__cpp_nontype_template_args) && __cpp_nontype_template_args >= 201911L
 template <aux::fixed_string Str>
 constexpr auto operator""_s() {
   return []<auto... Ns>(aux::index_sequence<Ns...>) { return front::state<aux::string<char, Str.data[Ns]...>>{}; }
@@ -3678,35 +3579,22 @@ constexpr auto operator""_e() {
   return []<auto... Ns>(aux::index_sequence<Ns...>) { return event<aux::string<char, Str.data[Ns]...>>; }
   (aux::make_index_sequence<Str.size>{});
 }
-#elif !(defined(_MSC_VER) && !defined(__clang__))
-template <class T, T... Chrs>
-constexpr auto operator""_s() {
-  return front::state<aux::string<T, Chrs...>>{};
-}
-template <class T, T... Chrs>
-constexpr auto operator""_e() {
-  return event<aux::string<T, Chrs...>>;
-}
-#endif
 }  // namespace literals
 #endif
-BOOST_SML_DETAIL_UNUSED static front::state<back::terminate_state> X;
-BOOST_SML_DETAIL_UNUSED static front::history_state H;
-BOOST_SML_DETAIL_UNUSED static front::actions::defer defer;
-BOOST_SML_DETAIL_UNUSED static front::actions::clear_defer clear_defer;
-BOOST_SML_DETAIL_UNUSED static front::actions::process process;
-BOOST_SML_DETAIL_UNUSED static front::state<class SML_EVAL> eval;
+inline constexpr front::state<back::terminate_state> X{};
+inline constexpr front::history_state H{};
+inline constexpr front::actions::defer defer{};
+inline constexpr front::actions::clear_defer clear_defer{};
+inline constexpr front::actions::process process{};
+inline constexpr front::state<class SML_EVAL> eval{};
 template <class... Ts, BOOST_SML_DETAIL_REQUIRES(aux::is_same<aux::bool_list<aux::always<Ts>::value...>,
                                                          aux::bool_list<concepts::transitional<Ts>::value...>>::value)>
 constexpr auto make_transition_table(Ts... ts) {
   return aux::pool<Ts...>{ts...};
 }
 BOOST_SML_NAMESPACE_END
-#undef BOOST_SML_DETAIL_UNUSED
-#undef BOOST_SML_DETAIL_VT_INIT
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY
 #undef BOOST_SML_DETAIL_ZERO_SIZE_ARRAY_CREATE
-#undef BOOST_SML_DETAIL_TEMPLATE_KEYWORD
 #undef BOOST_SML_DETAIL_REQUIRES
 #if defined(__clang__)
 #pragma clang diagnostic pop

@@ -80,7 +80,6 @@ test callable_concept = [] {
   static_expect(callable<void, decltype(calll2)>::value);
   static_expect(callable<bool, decltype(calll3)>::value);
 
-#if defined(__cpp_noexcept_function_type)
   struct class0 {
     void action() {}
     void const_action() const {}
@@ -96,7 +95,6 @@ test callable_concept = [] {
   static_expect(callable<bool, decltype(&class0::guard)>::value);
   static_expect(callable<bool, decltype(&class0::const_guard)>::value);
   static_expect(callable<bool, decltype(&class0::const_noexcept_guard)>::value);
-#endif
 
   (void)calll1;
   (void)calll2;
