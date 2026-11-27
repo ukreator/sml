@@ -10,11 +10,11 @@ SHELL := /bin/bash
 .PHONY: benchmark
 CXX?=clang++
 ifneq (, $(findstring clang++, $(CXX)))
-	CXXFLAGS?=-std=c++20 -fno-exceptions -O3 -s -I ../include -I .
+	CXXFLAGS?=-std=c++23 -fno-exceptions -O3 -s -I ../include -I .
 else ifneq (, $(findstring g++, $(CXX)))
-	CXXFLAGS?=-std=c++20 -fno-exceptions -O3 -s -I ../include -I .
+	CXXFLAGS?=-std=c++23 -fno-exceptions -O3 -s -I ../include -I .
 else
-	CXXFLAGS?=-nologo -EHsc -Ox -W3 -I include -I .
+	CXXFLAGS?=/std:c++23 -nologo -EHsc -Ox -W3 -I include -I .
 endif
 
 all: benchmark_header benchmark_simple benchmark_composite benchmark_complex
@@ -26,8 +26,8 @@ benchmark_%:
 	@$(CXX) $*/switch.cpp $(CXXFLAGS) && ./a.out && ls -lh a.out
 	time $(CXX) $*/sml.cpp $(CXXFLAGS) -DCHECK_COMPILE_TIME
 	@$(CXX) $*/sml.cpp $(CXXFLAGS) && ./a.out && ls -lh a.out
-	time $(CXX) $*/variant.cpp $(CXXFLAGS) -std=c++1z -DCHECK_COMPILE_TIME
-	@$(CXX) $*/variant.cpp $(CXXFLAGS) -std=c++1z && ./a.out && ls -lh a.out
+	time $(CXX) $*/variant.cpp $(CXXFLAGS) -DCHECK_COMPILE_TIME
+	@$(CXX) $*/variant.cpp $(CXXFLAGS) && ./a.out && ls -lh a.out
 	time $(CXX) $*/sc.cpp $(CXXFLAGS) -DCHECK_COMPILE_TIME -ftemplate-depth=1024
 	@$(CXX) $*/sc.cpp $(CXXFLAGS) -ftemplate-depth=1024 && ./a.out && ls -lh a.out
 	time $(CXX) $*/euml.cpp $(CXXFLAGS) -DCHECK_COMPILE_TIME -ftemplate-depth=1024 -lboost_system

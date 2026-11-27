@@ -42,12 +42,11 @@ jobs:
             cxx_flags: "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
           }
         - {
-            name: "ubuntu clang++ Release C++14",
+            name: "ubuntu clang++ Release",
             os: ubuntu-latest,
             build_type: "Release",
             cxx: "clang++",
-            generators: "Ninja",
-            cmake_args: "-DCMAKE_CXX_STANDARD=14"
+            generators: "Ninja"
           }
         - {
             name: "macos clang++",

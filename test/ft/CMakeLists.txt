@@ -16,11 +16,8 @@ add_test(test_actions_process_n_defer test_actions_process_n_defer)
 add_executable(test_composite composite.cpp)
 add_test(test_composite test_composite)
 
-# constexpr.cpp uses constexpr lambdas and static_assert without message (C++17)
-if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
-  add_executable(test_constexpr constexpr.cpp)
-  add_test(test_constexpr test_constexpr)
-endif()
+add_executable(test_constexpr constexpr.cpp)
+add_test(test_constexpr test_constexpr)
 
 add_executable(test_dependencies dependencies.cpp)
 add_test(test_dependencies test_dependencies)

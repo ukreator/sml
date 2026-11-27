@@ -7,8 +7,7 @@
 # Thin wrapper around CMake/CTest.  All build logic lives in CMakeLists.txt.
 #
 # Usage:
-#   make test                  # build and run tests (default: C++14)
-#   make test CXXSTD=c++17     # build and run tests with C++17
+#   make test                  # build and run tests
 #   make example               # build and run examples
 #   make all                   # tests + examples
 #   make style                 # clang-format check (requires configured build dir)
@@ -22,9 +21,7 @@
 
 CXX    ?= g++
 MKDOCS ?= mkdocs
-CXXSTD ?= c++14
-_STD    = $(subst c++,,$(CXXSTD))
-BDIR    = build-$(CXXSTD)
+BDIR    = build
 
 CMAKE   = cmake
 CTEST   = ctest
@@ -43,8 +40,7 @@ ifdef COVERAGE
   CMAKE_EXTRA += -DCMAKE_CXX_FLAGS="$(GCOV_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(GCOV_FLAGS)"
 endif
 
-CMAKE_CONFIGURE = $(CMAKE) -B $(BDIR) -DCMAKE_CXX_COMPILER=$(CXX) \
-                  -DCMAKE_CXX_STANDARD=$(_STD) $(GEN) $(CMAKE_EXTRA)
+CMAKE_CONFIGURE = $(CMAKE) -B $(BDIR) -DCMAKE_CXX_COMPILER=$(CXX) $(GEN) $(CMAKE_EXTRA)
 
 $(BDIR)/.configured:
 	$(CMAKE_CONFIGURE) -DSML_BUILD_TESTS=ON -DSML_BUILD_EXAMPLES=ON .

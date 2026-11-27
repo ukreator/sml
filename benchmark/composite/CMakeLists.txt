@@ -11,13 +11,11 @@ set(CMAKE_CXX_STANDARD ${CURRENT_CXX_STANDARD})
 
 add_example(composite_sc benchmark_composite_sc sc.cpp)
 
-if (NOT IS_MSVC_2015)
-  add_example(composite_sml benchmark_composite_sml sml.cpp)
+add_example(composite_sml benchmark_composite_sml sml.cpp)
 
-  if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-    target_compile_options(composite_sml PRIVATE
-      "-Wno-subobject-linkage"
-      "-Wno-fatal-errors")
-  endif()
+if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
+  target_compile_options(composite_sml PRIVATE
+    "-Wno-subobject-linkage"
+    "-Wno-fatal-errors")
 endif()
 

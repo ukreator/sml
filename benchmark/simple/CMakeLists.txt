@@ -11,6 +11,4 @@ set(CMAKE_CXX_STANDARD ${CURRENT_CXX_STANDARD})
 
 add_example(simple_sc benchmark_simple_sc sc.cpp)
 
-if (NOT IS_MSVC_2015)
-  add_example(simple_sml benchmark_simple_sml sml.cpp)
-endif()
+add_example(simple_sml benchmark_simple_sml sml.cpp)

@@ -1,5 +1,5 @@
 CXX?=clang++
-CXXFLAGS?=-std=c++2a -fcoroutines-ts -stdlib=libc++
+CXXFLAGS?=-std=c++23 -stdlib=libc++
 CXXFLAGS_RELASE?=${CXXFLAGS} -O3 -march=native -DNDEBUG -fno-exceptions
 CXXFLAGS_DEBUG?=${CXXFLAGS} -g -O0
 OBJS:=naive_if_else.cpp \

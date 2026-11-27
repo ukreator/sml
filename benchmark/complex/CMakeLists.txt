@@ -14,13 +14,11 @@ endif()
 add_executable(complex_euml2 euml2.cpp)
 add_example(complex_sc benchmark_complex_sc sc.cpp)
 
-if (NOT IS_MSVC_2015)
-  add_example(complex_sml benchmark_complex_sml sml.cpp)
-  if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-    target_compile_options(complex_sml PRIVATE
-        "-Wno-subobject-linkage"
-        "-Wno-fatal-errors")
-  endif()
+add_example(complex_sml benchmark_complex_sml sml.cpp)
+if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
+  target_compile_options(complex_sml PRIVATE
+      "-Wno-subobject-linkage"
+      "-Wno-fatal-errors")
 endif()
 
 add_executable(switch switch.cpp)
@@ -31,6 +29,4 @@ if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
         "-Wno-maybe-uninitialized")
 endif()
 
-if (${CMAKE_CXX_STANDARD} GREATER_EQUAL 17)
-  #add_executable(variant variant.cpp)
-endif()
+#add_executable(variant variant.cpp)

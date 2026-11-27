@@ -24,7 +24,7 @@
 #    List available test: $ctest -N
 #    Launch benchmark tests: $ctest -R benchmark*
 
-cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.20)
 project(sml LANGUAGES CXX)
 include(CTest)
 
@@ -32,14 +32,6 @@ option(SML_BUILD_BENCHMARKS "Build benchmarks" OFF)
 option(SML_BUILD_EXAMPLES   "Build examples"   OFF)
 option(SML_BUILD_TESTS      "Build tests"      OFF)
 option(SML_USE_EXCEPTIONS   "Do not disable exceptions" ON)
-
-if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" AND "${CMAKE_CXX_COMPILER_VERSION}" VERSION_LESS 6.0.0)
-  message(FATAL_ERROR "sml requires GCC >= 6.0.0")
-elseif("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" AND "${CMAKE_CXX_COMPILER_VERSION}" VERSION_LESS 3.5.0)
-  message(FATAL_ERROR "sml requires Clang >= 3.5.0")
-elseif("${CMAKE_CXX_COMPILER_ID}" STREQUAL "MSVC" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19.0)
-  message(FATAL_ERROR "sml requires Visual Studio 14 2015 at least")
-endif()
 
 set(IS_COMPILER_GCC_LIKE FALSE)
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" OR
@@ -58,32 +50,9 @@ else()
   set(IS_COMPILER_OPTION_GCC_LIKE TRUE) # g++ and clang++
 endif()
 
-include(CheckCXXCompilerFlag)
-if(IS_COMPILER_OPTION_MSVC_LIKE)
-  check_cxx_compiler_flag(/std:c++14 HAS_CXX14_FLAG)
-  check_cxx_compiler_flag(/std:c++17 HAS_CXX17_FLAG)
-  check_cxx_compiler_flag(/std:c++20 HAS_CXX20_FLAG)
-elseif(IS_COMPILER_OPTION_GCC_LIKE)
-  check_cxx_compiler_flag(-std=c++14 HAS_CXX14_FLAG)
-  check_cxx_compiler_flag(-std=c++17 HAS_CXX17_FLAG)
-  check_cxx_compiler_flag(-std=c++2a HAS_CXX20_FLAG)
-endif()
-
-if(NOT (DEFINED CMAKE_CXX_STANDARD))
-  if(HAS_CXX20_FLAG)
-    set(CMAKE_CXX_STANDARD 20)
-  elseif(HAS_CXX17_FLAG)
-    set(CMAKE_CXX_STANDARD 17)
-  elseif(HAS_CXX14_FLAG)
-    set(CMAKE_CXX_STANDARD 14)
-  else()
-    message(FATAL_ERROR "sml requires c++14")
-  endif()
-elseif(CMAKE_CXX_STANDARD STREQUAL "" OR CMAKE_CXX_STANDARD LESS 14)
-  message(FATAL_ERROR "sml requires c++14")
-endif()
-
-set(CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
@@ -95,17 +64,13 @@ target_include_directories(sml INTERFACE
     $<INSTALL_INTERFACE:include>
 )
 
-target_compile_features(sml INTERFACE cxx_std_14)
+target_compile_features(sml INTERFACE cxx_std_23)
 
 if (IS_COMPILER_OPTION_MSVC_LIKE)
   target_compile_definitions(sml
     INTERFACE NOMINMAX # avoid Win macro definition of min/max, use std one
     INTERFACE _SCL_SECURE_NO_WARNINGS # disable security-paranoia warning
     INTERFACE _CRT_SECURE_NO_WARNINGS)
-  if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
-    target_compile_definitions(sml
-      INTERFACE _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
-  endif()
 elseif (IS_COMPILER_OPTION_GCC_LIKE)
   # https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html
   if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
@@ -185,7 +150,7 @@ if(CLANG_TIDY_EXE)
   )
   add_custom_target(clang-tidy
     COMMAND ${CLANG_TIDY_EXE} ${TIDY_SOURCE_FILES}
-      -- -std=c++14 -I${CMAKE_CURRENT_SOURCE_DIR}/include
+      -- -std=c++23 -I${CMAKE_CURRENT_SOURCE_DIR}/include
          -I${CMAKE_CURRENT_SOURCE_DIR}/test
          -include common/test.hpp
     COMMENT "Running clang-tidy"
